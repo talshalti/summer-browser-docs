@@ -1,0 +1,7 @@
+Noutăți în Summer 2.7.2
+
+- Summer înregistrează acum automat rapoarte de blocare filtrate pentru a proteja confidențialitatea și le trimite printr-un mecanism de încărcare în fundal care continuă după repornire. Astfel, Hike Tech poate diagnostica problemele fără a colecta conținutul paginilor, istoricul de navigare, datele de autentificare sau copii brute ale memoriei.
+- Erorile de pornire și ale extensiilor sunt mai bine izolate. O extensie care întârzie sau blocarea unui proces copil au șanse mai mici să oprească browserul ori să întrerupă recuperarea.
+- Recuperarea după blocare, atribuirea mai multor ferestre, filele marcate cu „Păstrează”, gestionarea profilurilor și navigarea controlată de Summer sunt mai fiabile după închideri bruște și reporniri.
+- Indexarea din „Explorator de fișiere”, funcțiile Mesh, prezentarea de început și widgeturile browserului au fost îmbunătățite ca fiabilitate și aspect. „În redare” funcționează mai fluid, iar ferestrele înguste sunt mai bine acceptate.
+- Au fost adăugate comenzi rapide de la tastatură configurabile și comenzi cu nume în bara de adrese pentru file, marcaje, widgeturi, aplicații Summer și panourile din stânga și din dreapta. Acestea acceptă condiții, opțiuni de poziționare și import și export JSON cu validare. Intrările existente din „Aliasuri” rămân disponibile, iar aceleași comenzi de browser pot fi folosite și în „Acțiuni personalizate”.

@@ -14,11 +14,12 @@
 > WebView. MV3 calls default to isolated execution; explicit `MAIN` calls are
 > confined to the authenticated current top frame and project no extension or
 > native API into the website. Signed manifest and dynamic isolated content
-> JavaScript runs automatically in authenticated per-extension worlds with only
-> `runtime.id`, same-extension `runtime.sendMessage`, and scoped
-> `runtime.lastError`. QuickJS is not a page renderer, and Summer does not bundle
-> Chromium, Gecko, or another browser stack. Declarative MAIN scripts, exact
-> pre-page-script `document_start`, complete content APIs/CSP isolation,
+> JavaScript runs automatically in authenticated per-extension worlds. Where
+> authenticated AndroidX page worlds are available, manifest entries and dynamic
+> registrations that explicitly select `MAIN` run verified JavaScript from the
+> signed package in matching top or child website frames without an extension or
+> native API bridge. System WebView remains Android's only page renderer. Exact
+> pre-page-script `document_start` timing, complete content APIs and CSP isolation,
 > subframe/subresource URL and regex-substitution redirects, package-document
 > redirects outside the authorized top-level HTML path, header mutation, and
 > private execution remain fail-closed; iOS work is currently paused. Mobile
@@ -31,6 +32,33 @@ load unpacked Chrome extensions through the bundled **Extensions Manager**
 Summer App. This compatibility layer is built on Electron's supported
 extension APIs; it does not provide full Chrome compatibility.
 
+On desktop, enabled extensions normally finish activating before the first
+website opens so declarative scripts are ready on that page. If the 30-second
+startup deadline expires during cancellable broker file verification before
+native admission, Summer opens the browser and skips the automatic Extensions
+Manager retry for that startup. The browser shows its extension warning if any
+enabled extensions did not start. The expired check cannot register the broker
+later. When Chromium may already own extension registration, Summer tries once
+to reopen the same profile in a fresh Safe Mode process. If it cannot schedule
+the relaunch, the startup recovery window offers a manual Safe Mode restart.
+Summer first opens the installed extension registry when it needs the inventory.
+An unreadable or malformed registry leaves browser startup available in Normal
+and Safe Mode while extension management remains unavailable. A later inventory
+or settings request retries the read, and saves require a readable registry.
+An Incognito request that times out
+leaves the existing browser window available and admits a new private window
+only after the previous private lifecycle has settled and cleanup has succeeded.
+A private extension startup failure remains visible in Extensions Manager until
+a reload or a new private session retries the extension. Toolbar refreshes
+continue to show healthy private extensions.
+
+When Chromium registers an extension but its readiness check fails, Summer
+cleans up the failed registration in the regular or private session. If another
+registration has already taken its place, cleanup leaves that successor alone.
+
+Extension reviews in First Setup and AI Settings explain compatibility warnings
+in the selected interface language and show the original diagnostic identifiers.
+
 Desktop package downloads and unpacked snapshots publish completed directories
 into browser-owned storage. Retrying an identical download can reuse an existing
 directory only when its full content hash matches and it is an ordinary directory
@@ -38,6 +66,21 @@ inside that storage root. This also handles Windows' `EPERM` response to a
 directory collision, including retrying after an abandoned permission review.
 An unreadable, linked, or changed cached directory fails without replacing it;
 signature verification and permission review still run for every install.
+
+Committed desktop quit releases extension teardown from open file pickers and
+outstanding package preparation. A late result cannot open an install review
+or change installed extensions. Fully published cache directories remain
+eligible for verified reuse on a later launch. Verification for existing
+extension reviews and confirmations also releases the queue at committed quit.
+Only verification that finishes before commitment can issue a review or admit
+an installation. This also applies to verification before an incumbent reload,
+a deferred or signed staged update, an active extension's access change, or
+activation from a private session, its toolbar, or an authenticated management
+command. Reading installed management metadata for older records and verifying
+accepted package inputs for permission requests follow the same quit boundary.
+Quit during verification keeps the installed record, its access settings, and
+any pending stage intact. A transaction that has begun native changes keeps
+its completion and rollback behavior.
 
 The namespace expansion and its remaining implementation/verification work are
 tracked in [the namespace implementation record](chrome-extension-namespace-implementation.md).
@@ -71,7 +114,13 @@ the accepted incumbent code and grants until explicit review. Disabling and
 re-enabling that incumbent leaves the candidate pending. Review binds the exact
 installation, candidate and current settings; approval does not enable private
 access. A reviewed update accepted while disabled remains disabled, with its
-update lifecycle fact deferred until a healthy load. The manager controls and
+update lifecycle fact deferred until a healthy load. If a reviewed replacement
+fails before saving the candidate, Summer can restart a retired runtime only
+while it can verify that the incumbent is still saved and the original browser
+session is ready to load it. A runtime that cannot be restored shows a load
+error. If a later activation metadata write fails after the replacement was
+saved, the manager retains the saved version and reports a load error for
+each retired session without a running extension. The manager controls and
 disclosure have focused unit and English/Hebrew/Arabic browser UI checks using
 controlled capabilities. Windows regular-profile MV3 pages and workers also
 pass a real signed-update browser test for `requestUpdateCheck` and
@@ -150,12 +199,28 @@ Unicode/spoof display acceptance remain required. See the
 Desktop font enumeration (`fontSettings.getFontList`) remains available. Font
 preferences now have installation-owned per-script settings, control metadata,
 change events and permission/unload restoration source wiring. They require the
-prepared native Session font bridge; the installed binary lacks it, so preference
-get/set/clear methods explicitly reject instead of reporting unenforced storage
+prepared native Session font bridge; runtimes without it explicitly reject
+preference get/set/clear methods instead of reporting unenforced storage
 as success. Existing anonymous flat values are preserved without assigning them
 to an extension. Private mutations reject; eligible private inheritance is
 resolved separately. Native compilation and actual rendering acceptance remain
 required. See [the native font bridge](../native/electron/font-settings/README.md).
+
+The font broker admits explicitly authorized private extension pages and workers
+through their actual Summer Session and current manager grant. They can enumerate
+fonts, read inherited preferences and receive original-profile font change events;
+private `set` and `clear` calls remain rejected by the font adapter. This follows
+[Chromium's font API policy](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/browser/extensions/api/font_settings/font_settings_api.cc).
+The renderer's raw incognito flag grants no authority. Summer's separate,
+disposable path-backed host does not claim Chromium OTR identity. Broker unit
+coverage is separate from the matching native runtime's Windows rendering gate;
+macOS and Linux private rendering acceptance remains unverified.
+
+Fixed native privacy and font change subscriptions in private extension pages
+remain bound to the authenticated document that registered them. Navigation,
+unload or grant revocation retires that listener authority; a new page after
+regrant must register independently and cannot inherit queued facts for the old
+document. The worker path retains its existing separate lifecycle checks.
 
 Desktop `instanceID.getID`, `getCreationTime` and `deleteID` now use a persistent
 local identity owned by the regular profile, with a current `gcm` permission.
@@ -171,8 +236,10 @@ and browser-owned toolbar effects. Extension pages and workers can construct
 `PageStateMatcher`, `ShowAction` and ImageData `SetIcon`, and add/get/remove
 `onPageChanged` rules. URL, bookmark and bounded compound-CSS conditions control
 the actual toolbar without returning page matches to extension code or granting
-page access. CSS observes accessible same-origin documents; shadow-tree/private
-pseudo-class and document.domain-relaxed parity remain incomplete. Legacy
+page access. Bookmark-dependent rules wait for a readable catalog and reevaluate
+in open tabs when the catalog loads. CSS observes accessible same-origin
+documents. Shadow-tree/private pseudo-class and document.domain-relaxed parity
+remain incomplete. Legacy
 `ShowPageAction` now has an MV2 `page_action` owner check and a real toolbar
 effect implementation; its live MV2 installation acceptance is still unfinished.
 Experimental `RequestContentScript` remains explicitly rejected.
@@ -252,6 +319,12 @@ cross-extension callers, including runtime-scoped opaque hosts for
 `use_dynamic_url`, and brokers bounded cookie-free HTTP(S) fetch/XHR only for an
 authenticated background or extension page whose current effective host
 permissions cover every target and redirect.
+Android reuses immutable, independently verified CRX snapshots for public
+resources in the current committed generation. The provider retains up to four
+snapshots and 32 MiB of package bytes. File identity changes invalidate reuse,
+and every request still checks its document, origin, resource declaration, and
+entry size and integrity. Devices without precise file identity verify each
+request against the current package.
 Version 49 adds a generation-scoped native supervisor for that hidden background
 host. Each configuration receives a fresh 32-character hexadecimal capability
 embedded only in the fixed generated notifier and native descriptor. Native code
@@ -776,10 +849,12 @@ native document-token, runtime-epoch, declarative-scope, and policy checks at
 each operation and delivery. Page-world websites receive no bridge. Policy
 survives reload, update, disable/re-enable, configuration rebuild, and browser
 restart, but removal deletes it; session values remain memory-only and keep
-their existing cleanup lifecycle. Removal is crash-retryable: a durable bounded
-tombstone excludes the ID before native package/data/permission/policy cleanup,
-startup repeats that idempotent cleanup, and install confirmation stays blocked
-until all tombstones clear. Policy changes emit no storage event. Mobile
+their existing cleanup lifecycle. A durable, bounded tombstone excludes the ID
+before native package, data, permission, and policy cleanup. Failed cleanup gets
+one deferred retry in the current session, which can run while the extension
+execution engine is unavailable. Startup repeats any remaining cleanup,
+and install confirmation stays blocked until all tombstones clear. Policy changes
+emit no storage event. Mobile
 requires one mutation's complete serialized change set to fit 64 KiB; larger
 `set`, `remove`, or `clear` requests fail atomically rather than truncating or
 silently losing their change event, so large removals should be batched. A
@@ -897,9 +972,10 @@ snooze, opt-out, signed-package review, and second-confirmation rules. See the
 for the complete return and failure contract.
 
 Extension names and descriptions that use Chrome's `__MSG_*__` manifest syntax
-are resolved from `_locales/<locale>/messages.json`. Summer follows Chrome's
-preferred locale, base language, and `default_locale` fallback order before
-showing the review or installed-extension card.
+are resolved from `_locales/<locale>/messages.json`. Summer tries the exact
+preferred locale first. For Chinese, it can also use the same-script Chrome
+directory, `zh_TW` or `zh_CN`, before the base-language and `default_locale`
+fallbacks. The install review and installed-extension card use this resolution.
 
 The manager can disable, enable, reload, review, grant or revoke reviewed file-URL access, open a declared options page,
 or remove an extension. Removing an extension removes Summer's record, unloads
@@ -937,6 +1013,10 @@ Extensions with the effective `management` permission can call
 the regular profile. Removing another installation always requires confirmation in browser
 chrome, even if the request sets `showConfirmDialog: false`. Summer revalidates
 the initiating extension and the exact target installation before removal.
+The last installed record for an extension ID stays disabled until its saved
+menus, scripts, and user-script data have been cleared. If a registry is
+unavailable, removal can be retried after restarting Summer. Other installed
+records sharing that ID keep their registrations.
 
 `management.generateAppForLink` installs a profile-owned HTTP(S) website app
 with browser confirmation. `get` and `getAll` expose these items as hosted
@@ -1060,6 +1140,11 @@ when another extension requests the copy. Copies remain usable after their
 source closes. Returned metadata uses the caller's current grants; duplication
 does not create an `activeTab` grant. Windows regular-MV3 pages and workers are
 verified through both aliases, Promise/callback and current/held bindings.
+Ordinary-tab and popup adopters seed the native controller's creation zoom
+factor from the source's current level before adopting the clone. Setting only
+the live level before its restored frame commits does not establish that
+navigation default. Focused lifecycle tests cover this constructor contract;
+the matching native history-travel regression remains a separate acceptance gate.
 Saved native state can lag the latest renderer changes. Full preference copying,
 split/pinned parity, positive private execution, MV2 and other operating systems
 remain unverified; this is partial Tabs support. See the implementation record
@@ -1084,6 +1169,9 @@ lifecycle and leaves the currently focused window active. Explicit
 `type: "normal"` also accepts one HTTP(S) URL. Extension-owned pages still use the
 separate popup path. The creating extension can later set that regular window's
 width, height, and `state: "normal"`; other extensions cannot resize it.
+On Windows, an update to the normal state restores the owned window before
+applying the requested geometry. Unspecified coordinates and dimensions use
+the restored normal bounds.
 Positioning and private-window creation remain unavailable through this API.
 The four window read methods validate `populate` and `windowTypes` and filter
 the process's registered owners. Omitted, null and empty type lists
@@ -1147,6 +1235,8 @@ validation applies to every location.
 callback-scoped `runtime.lastError` in the extension page's own JavaScript world.
 The callback form returns synchronously, and restores the prior error descriptor
 when the callback returns or throws.
+An output pipe failure disconnects the affected native host connection and
+rejects a pending one-shot request. Other native host connections remain active.
 Native messaging accepts up to 64 MiB of JSON payload from an extension to its
 host, including long recording traces through the MV3 worker bridge. Each
 long-lived Port can queue at most one maximum-size framed message, and all
@@ -1189,6 +1279,14 @@ the history; navigation never grants access to a URL that is no longer current.
 This does not implement reserved-resource image URLs or complete native Response
 metadata: bridge Responses have an empty URL and default type. See the
 [live verification record](ai-extension-integration-tests.md) for current evidence.
+The compatibility installers retain their authenticated runtime and platform
+references during document/worker startup. Applications may subsequently hide
+ambient globals with security wrappers such as LavaMoat. Ordinary fetches and
+callback error delivery must continue using the retained references; a hidden
+`globalThis.chrome` must not suppress a callback or Port disconnect event.
+Callback-scoped `runtime.lastError` is still restored after delivery. This does
+not disable application hardening or replace the live document and origin checks
+on native messaging routes.
 Required Chrome API permissions are warnings rather than install blockers so
 real extensions can load and reveal the next compatibility gap at runtime.
 Malformed manifests and changed permission fingerprints are still rejected or
@@ -1230,6 +1328,10 @@ Installed extensions disabled in Extensions Manager remain visible in regular
 windows as grey, manage-only toolbar badges, including in the overflow menu.
 Because their runtime and declared icon are unloaded, the badge uses the
 extension's initial rather than executing or reading an inactive action.
+After a browser language change and restart, the manager and toolbar show
+accepted names immediately. Each disabled name updates once the browser verifies
+its installed snapshot and reads the current locale and fallback catalogs.
+Older or unavailable snapshots keep the previously accepted name.
 Selecting one opens its exact manager record after the browser rechecks that
 the installation is still disabled. Private windows do not list disabled
 regular-profile extensions.
@@ -1241,6 +1343,15 @@ the authenticated broker, and the toolbar snapshot updates from the same
 authoritative store. Click-only actions without a declared popup wake their
 managed worker when necessary and dispatch `onClicked` with the active Summer
 tab.
+
+Toolbar snapshots resolve action state for the browser window's active tab
+and session. A bounded cache reuses decoded toolbar images from validated
+package paths for one native load in that session. Load and unload events retire
+the cache, including reloads that reuse the same extension ID and package
+path. Each toolbar keeps one snapshot request in flight and refreshes again
+if it receives an invalidation during the request. Tab overrides refresh only
+the window displaying the tab. Shared action defaults refresh their own
+session, and manager changes refresh the sessions whose toolbar can change.
 
 MV3 `action.getBadgeTextColor()` and `action.setBadgeTextColor()` read and update
 the same default/per-tab badge state used by both the toolbar and its overflow
@@ -1287,6 +1398,25 @@ check across worker wake. No `activeTab`, action-click event, side-panel overrid
 or user gesture is created. A failed save, unchanged value, resize, reload or
 restart emits no settings change.
 
+Drag a pinned extension button onto another pinned button to rearrange the
+desktop toolbar. Its icon follows the pointer, and the insertion line marks
+where it will move. On a narrow window, open **More extension actions** to reach
+pinned buttons in overflow. Drag an unpinned button onto another unpinned button
+in that menu to change their order while keeping them unpinned. In a long list,
+scroll with the wheel or hold the dragged button near the top or bottom edge.
+On a touchscreen, swipe to scroll and use the grip to drag an action.
+
+Drop a pinned button outside the toolbar and its overflow menu to choose
+**Hide button**, **Uninstall extension…**, or **Cancel**. Hiding keeps the
+extension running and moves the button into **More extension actions**.
+Uninstall opens the Extensions Manager's removal confirmation.
+For keyboard reordering, focus an action, press Shift+F10, and choose **Move
+earlier** or **Move later**. Uncheck **Pin to toolbar** in the context menu to
+move the action into **More extension actions**, where
+the same checkbox restores it. Summer saves the order in the browser profile
+and retains an action's position when it is unpinned. Private windows use the
+saved order for their allowed extensions and keep the controls read-only.
+
 Pins are an additive optional field in the existing format7 installation record.
 Older records without it retain their previous inline eligibility; newly accepted
 installations start unpinned. Update/reload/disable preserve that record's pin;
@@ -1311,6 +1441,8 @@ or during recipient delivery. It has no UI, storage or context-discovery authori
 
 MV2 `page_action` declarations use `chrome.pageAction` with `getPopup`,
 `getTitle`, `hide`, `setIcon`, `setPopup`, `setTitle`, `show` and `onClicked`.
+Install review recognizes a single MV2 `page_action` declaration and still
+reports other compatibility limits independently.
 The toolbar keeps an unshown action grey; manual per-tab state resets on a
 committed cross-document navigation, while same-document navigation preserves
 it. Declarative `ShowPageAction` requires that actual manifest owner, and an
@@ -1361,6 +1493,10 @@ A separate unique same-session, installed-path/version and stable-root-frame
 check reads only the hidden relay's existing `hasListeners` and readiness-function
 presence. It never invokes private readiness with a fabricated listener. Only
 fixed counts/booleans leave either receiver; all original assertions remain.
+
+During committed desktop quit, Summer stops waiting for read-only MV2 companion
+verification and skips new hidden relay navigation. If a relay is still
+starting, Summer closes only the view owned by that startup.
 
 The toolbar's main-process integration can use the prepared private native
 Session grant/revoke pair when both methods are available. It waits for an exact
@@ -1452,11 +1588,12 @@ Production matching prepares each request once and uses a conservative,
 precompiled index keyed by action phase, resource type, and proven hostname
 anchors. Ambiguous filters remain in fallback candidate buckets, and the shared
 rule matcher is still the final authority, so indexing cannot widen or change a
-rule. Summer reads, validates, and compiles rule updates outside the intercepted
-request path, constructs separate immutable static and mutable matcher indexes,
-and publishes their combined generation with one main-process assignment before
-the update API completes. A dynamic or session-rule update rebuilds only the
-mutable index; large installed static blocker lists remain untouched.
+rule. A worker reads and normalizes static ruleset files and sends bounded
+frames. The main process compiles the RE2 matchers and builds the extension’s
+static index across event-loop turns, then publishes the completed generation
+with one assignment before the update API completes. The current matcher
+remains active during preparation. A dynamic or session-rule update rebuilds
+only the mutable index.
 `onBeforeRequest`, request-header, and response-header decisions then run
 synchronously against that snapshot and settle Electron's native callback in
 the listener's original stack. This mirrors Manifest V3 DNR's browser-owned
@@ -1691,6 +1828,45 @@ vary by operating system.
 
 ### Website content settings
 
+During application exit, the Main-owned utility-host shutdown operation quiesces
+the extension manager instead of unloading regular native extension owners.
+Their active installation identity and stored content-setting rules remain
+eligible through Chromium's Session teardown, which owns cookie `session_only`
+deletion. Publishing an inactive owner first would remove that native policy
+before teardown. Private extension actors still unload through their normal
+cleanup path; Summer does not emulate cookie deletion.
+
+The Main-owned unload admission binds this mode to one exact utility activation
+and capability, before deferred native-facet deactivation waits for an earlier
+job. An existing ordinary unload is joined without changing its disposition;
+an earlier stalled app cannot reserve this mode for a later unload. The binding
+closes on success or failure.
+Ordinary deactivation, Disable, removal and package replacement continue to
+unload regular actors outside that operation. Quit admission is terminal even
+if another listener later cancels quitting: new broker calls, subscriptions,
+lifetimes and manager mutations cannot recreate authority. Explicit ordinary
+Disable/removal can still retire retained actors. The internal policy snapshot
+reader remains available so owner-change refreshes retain eligible regular
+rules. Forced-exit preparation uses the same admission fence. Focused unit
+coverage verifies this lifecycle; native cookie restart acceptance is a separate
+required check.
+
+Committed quit releases regular extension startup and Extensions Manager Enable
+from accepted snapshot, cookie eligibility, and managed policy verification before
+Chromium load. An enabled choice already saved for the next launch is retained.
+Interrupted snapshot preparation cleans up its staging and restores any
+provisional accepted snapshot. Native activation records an incomplete activation
+only after verification, and an issued native load keeps its completion and rollback paths.
+Committed quit also releases private activation, reload, and update recovery
+during ownership, manifest, storage, or cache checks before Chromium receives
+the load request. In-flight verification keeps its native cache reservation
+until its work settles.
+An issued private load still waits for Chromium to acknowledge its registration.
+Committed quit then releases private readiness across activation, reload, and
+update recovery. Summer retires the acknowledged private registration before
+clearing its session. An already accepted regular update keeps its durable
+state when quit skips startup of its private copy.
+
 Summer implements extension-owned `contentSettings` rules for `location`,
 `notifications`, `camera`, `microphone`, `clipboard`, and `sound` using its existing Electron
 runtime. Permission rules govern native checks and requests and the website
@@ -1719,6 +1895,9 @@ clipboard items, without supplying a usable payload or reading the system
 clipboard. Actual data transfer, broad iframe parity, MV2 and other platforms
 remain unverified. See the implementation record for the accepted evidence.
 
+For extension documents, Summer denies native clipboard permission checks and
+requests if the profile's extension grants cannot be read. Saved grants stay in place.
+
 Rules validate Chrome content-setting patterns, including schemes, subdomains,
 and explicit ports. The most recently installed eligible extension takes
 precedence; within an extension, primary host specificity precedes scheme and
@@ -1732,6 +1911,10 @@ or `runtime.lastError` callback contract.
 
 Regular rules persist separately for each installation. Only active managed
 extensions with the current `contentSettings` permission affect decisions.
+If Summer cannot read these rules during Normal Mode startup, it opens startup
+recovery. Safe Mode leaves the rules on disk, disables the extension
+`contentSettings` API, and continues enforcing browser-owned website download
+consent.
 Disabling or revoking a permission suppresses their rules; uninstall removes
 them. `clear` removes only the caller's category and requested scope.
 `incognito_session_only` rules require explicit private access and an active
@@ -1782,6 +1965,8 @@ records remain authoritative in Summer's bookmark store, while a bounded,
 persistent sidecar supplies Chrome-style folders, nesting, parent membership,
 and sibling order. Corrupt or stale sidecar metadata is repaired without
 deleting URL bookmarks, and unmapped bookmarks fall back to the bookmarks bar.
+Tree, children, and point reads share the reconciled catalog and its parent and
+sibling indices until a catalog or folder edit commits.
 Creates, moves, updates, non-empty `removeTree()` operations, and folder events
 use that hierarchy; browser-owned edits or Chrome/Safari imports continue to
 deliver URL-bookmark lifecycle signals to pages or wakeable workers. Bulk
@@ -1803,8 +1988,44 @@ Real Windows page/worker acceptance passes for recency, folder exclusion,
 parent/index metadata, argument/callback errors, permission denial, mutation
 preservation and restart persistence. Evidence is
 `.tmp/bookmarks-browsing-data-live-evidence-parent-20261027.json`.
-History operations use Summer's on-device visit store
-populated from normal tab navigations. Download operations start real Summer
+History operations use Summer's on-device visit store, populated from normal
+tab navigations only while recording is enabled. The desktop profile caches the
+recording preference and commits visits and their aggregates to indexed SQLite
+rows. Desktop text searches scan indexed time-ordered batches and yield between
+batches. A profile bounds pending extension searches separately from built-in
+History, gives built-in History the next available scan, and shares identical
+scans across current callers. A new search in a History tab retires its previous
+request and frees its queue slot. The shared scan stops by its next batch when its
+last caller retires.
+Between batches, the broker checks the native endpoint and the consent lease for
+optional History access in memory. It rechecks effective permission before
+delivering History or Top Sites data. Queued History writes and scoped History
+removals recheck the initiating endpoint, installation, and permission when the
+operation starts. Admitted range deletions finish their SQLite transaction.
+Each scan reconciles visits, title changes, and deletions committed
+between batches. Bulk changes can restart the scan. Range deletion commits the
+selected visits, surviving aggregates, and rollback cutoff in one secure-delete
+transaction on the profile's History worker. History requests and capture share
+that worker, while browser navigation and unrelated IPC can continue. The
+store imports the legacy JSON file in one transaction and retires the exact source file after verifying
+the committed database. A rollback can contribute
+new legacy visits and an explicit recording setting on the next upgrade. A legacy
+file's write timestamp must be newer than the last recording preference change
+before it can change that preference. The empty, disabled default leaves the
+SQLite preference alone. Reconciliation
+matches existing visits against live rows and skips visits at or before a
+profile-wide time cutoff. Each successful deletion advances that cutoff without
+retaining deleted visit identifiers. Legacy visit times outside the range of dates
+the browser can represent remain eligible for deletion and are skipped during
+rollback reconciliation. These checks assume both builds use the same wall clock.
+A backward adjustment can cause rollback visits or settings to be skipped.
+A pending file digest is removed once its source has been retired. Legacy entries
+must have canonical HTTP(S) URLs without credentials and IDs derived from those
+URLs. When resuming retirement after an interrupted migration, Summer also
+validates the stored entries before retiring the source, even if the file has
+been corrected. Malformed or unreadable files stay intact. Automatic capture
+retries storage failures on later eligible events with bounded exponential backoff.
+Download operations start real Summer
 downloads, expose Chrome-shaped in-memory records, and route
 pause/resume/cancel/icon/file operations to active Electron download items
 where available. Debugger sessions attach only to regular-session HTTP(S) Summer
@@ -1873,13 +2094,30 @@ Programmatic `sidePanel.open()` preserves a matching extension page in the same
 window and tab scope, including its runtime connections and current pending load.
 Window-wide panels remain open when an unrelated tab closes; tab-specific panels
 close with their owning tab.
+If Electron independently destroys an opened panel document, Summer retires that panel
+and emits its close event once. Other browser content remains available.
+An extension panel's top-level `window.close()` closes only that retained panel,
+including when its committed startup document has not finished loading. The
+browser assigns a dedicated side-panel preload that installs a fixed,
+argument-free host callback before extension scripts run, matching the action-popup self-close
+boundary. The close override retains this callback without later reading `chrome`, so
+extensions that harden globals can still close their own view. Main verifies the
+exact retained contents, current top-level committed extension document, regular
+session and live owning browser window before disposal. Child frames, stale or
+unknown senders, other extensions and replacement owners cannot use this path;
+it never closes the browser window or a different retained panel. The browser
+header's existing close and animation behavior is unchanged.
+The dedicated preload identifies its packaged main frame directly; it does not
+rely on process command-line markers, which can be absent when Chromium reuses
+an existing extension renderer process.
 Web links opened by a visible side panel, including its embedded web frames, are
 recreated as ordinary HTTP(S) Summer tabs in that panel's owning window. Native
 popup windows remain denied; background-tab requests keep their disposition.
 A dedicated sandboxed, isolated preload retargets trusted ordinary root HTTP(S)
 anchor clicks to native new-tab activation. Page preventDefault still cancels the
 action. Modifier/middle clicks, downloads, named targets and internal links are
-unchanged. The preload has no IPC or page-world API. A MessageChannel task restores
+unchanged. Link retargeting itself exposes no IPC or page-world API; the same
+dedicated preload separately owns the bounded self-close callback above. A MessageChannel task restores
 its temporary target/rel attributes after default activation; later page-owned
 attribute writes, including writes of the same value, are preserved.
 Unknown external root navigation, including form POST and script-driven location
@@ -2019,16 +2257,62 @@ isolated worlds and may target only reviewed host permissions; `document_start` 
 top-level navigation-commit event available to Electron, and all-frame registrations run on
 eligible frame events. `configureWorld()` applies a bounded custom CSP before
 injection and can expose only the isolated world's own `chrome.runtime`
-messaging surface. One-shot messages and long-lived ports are authenticated to
-the exact extension, world, live frame, tab, current host grant, registration,
+messaging surface. `resetWorldConfiguration(worldId)` clears the named world's
+configuration. An omitted or empty world ID selects the unnamed default world
+for registration, configuration, and reset. The literal name `default` selects a
+separate named world. A world change takes effect after it saves
+successfully. One-shot messages and long-lived ports are
+authenticated to the exact extension, world, live frame, tab, current host grant, registration,
 and explicit user approval before they reach `onUserScriptMessage` or
-`onUserScriptConnect`.
+`onUserScriptConnect`. Host grants cover origins even when the manifest
+includes a path in the grant. User-script registrations may narrow the granted
+scheme, host or port. Match and exclusion rules use the document path and query
+and ignore the fragment. The literal `/` matches only the root path with no query.
+The Summer-managed dynamic content-script fallback uses the same rules.
+
+Desktop serializes `userScripts.register()`, `update()` and `unregister()` per
+extension. Each write uses the last committed registry and rechecks its caller
+and user approval before saving. An update batch that repeats an ID is rejected
+without changing any registrations.
+
+An accepted extension version update clears the previous version's registered
+user scripts and world configurations. The extension can register the same IDs
+again after `runtime.onInstalled` reports the update. Failed updates and ordinary
+same-version reloads preserve these registrations and configurations.
+
+Metadata-only user-script updates retain the registered code. Replacement
+sources must still meet each source's size limit and the extension's total
+script quota.
+
+For desktop `userScripts` and the Summer-managed `scripting` registry, an omitted
+filter, `{}`, or `{ids: undefined}` selects all registrations. `{ids: []}` selects
+none. Nonempty `ids` lists match exact strings, and malformed filters fail before
+any registry writes.
+
+Uninstalling an extension clears its saved and session-only user scripts and
+its world configurations. Reinstalling the same extension starts with empty
+registries and requires a fresh **Allow User Scripts** approval.
+
+The desktop registries for context menus, dynamic content scripts and user
+scripts open on first use. If a registry cannot be opened, its state stays
+unavailable for that browser process and the original profile file is preserved.
+Browser context menus retain their built-in commands when extension menu state
+cannot be read. Extension calls that require unavailable persistence fail.
+
 Deferred dynamic content-script and user-script phases retain the exact frame,
 URL and document generation observed when scheduled. Tab destruction, detached
 frames and replacement navigation (including same-URL reloads) retire pending
 work. Closure while discovery, approval or world preparation is pending cannot
 move that work to a replacement document; unexpected phase failures are reported
 without logging script contents or page data.
+User-script phases check the current host grant again after world preparation and
+approval, before sending the script to the main frame or a subframe.
+
+For dynamic `matchOriginAsFallback` registrations, Summer uses Electron's
+committed HTTP(S) document origin for related frames. When that origin is opaque
+or unavailable, Summer skips injection because the navigation events do not
+identify an authoritative initiator for the committed document.
+
 `identity.getRedirectURL(path?)` returns a string synchronously in extension
 pages and workers, following the [Chrome identity contract](https://developer.chrome.com/docs/extensions/reference/api/identity#method-getRedirectURL).
 Its fallback concatenates a bounded path after the native extension's fixed
@@ -2036,8 +2320,8 @@ Its fallback concatenates a bounded path after the native extension's fixed
 request. Existing callable native bindings are preserved. Other identity methods
 retain the authenticated broker and its permission checks.
 Generic `identity.launchWebAuthFlow()` runs in a fresh in-memory, sandboxed
-session and resolves only an exact extension redirect origin; Google-account
-token APIs remain unavailable. Native messaging resolves a
+session and resolves only for a top-level navigation to the exact extension
+redirect origin. Google-account token APIs remain unavailable. Native messaging resolves a
 platform-installed Chromium-family host manifest, verifies its exact extension
 allowlist and executable path, and uses bounded Chrome framing. On Windows,
 a small two-line `.bat` or `.cmd` wrapper that starts an absolute executable
@@ -2119,13 +2403,15 @@ or worker generation and are revoked on completion, cancellation, permission
 loss, navigation, worker replacement or unload. Dynamic voices survive disable
 and restart; uninstall removes them. Speech text and callback capabilities are
 never persisted. Native Windows fallback uses local System.Speech when Electron
-has no local Web Speech voices; other platforms use the isolated native Web
-Speech host and remain unverified here. Native prosody depends on the OS voice;
+has no local Web Speech voices. An output-pipe failure retires the affected
+helper, and a later request can open a new helper after that child closes.
+Other platforms use the isolated native Web Speech host and remain unverified
+here. Native prosody depends on the OS voice;
 full SSML interpretation and OS voice-catalog change observation remain gaps.
 
-General settings contains a speech-language manager for engines implementing
-the stable install, uninstall and status events. Only Summer browser chrome can
-issue those language requests. The UI displays actual engine status updates;
+In Settings, open **Apps & Widgets → Speech languages** to manage language packs
+for engines implementing the stable install, uninstall, and status events.
+Only Summer browser chrome can issue those language requests. The UI uses actual engine status updates because
 successful request delivery does not imply installation succeeded. Speech and
 language management are unavailable in private windows. ChromeOS-only audio
 stream synthesis remains excluded. See the namespace implementation record for
@@ -2189,7 +2475,7 @@ is not the target where it would weaken Summer's permission or isolation model.
 | Worker cookies, bookmarks, history, downloads, alarms, notifications, windows, settings, and DNR | Calls and events use the authenticated worker relay; cookie access also requires a matching HTTP(S) host permission. Summer keeps its twelve DNR broker methods on the per-context native cache when its shape permits, retaining one browser-owned matcher across binding refresh. | First-class Summer broker. | Give pages and workers the same supported semantics through one authenticated, permission-checked relay, including worker wake-up, lifetime, cancellation, and cleanup. | `electron/preload/extensionApiShim.ts`, `electron/main/extensions/extensionChromeApis.ts` |
 | Runtime and external messaging without a complete native pair | Same-extension one-shot and port messaging use the authenticated browser-owned router, with bounded payloads, reply lifetimes, worker wake-up, disconnect, and extension cleanup. Extension-to-extension calls follow Chrome's manifest default: every extension may connect when `externally_connectable` is omitted, while a present key restricts callers to `ids`; one-shot messages dispatch through `onMessageExternal` and ports through `onConnectExternal`. Regular top-level HTTP(S) pages receive only a narrow `runtime.sendMessage()` method, and the browser process accepts it only when the target's validated `externally_connectable.matches` covers the authenticated current page URL. | First-class Summer broker; page-owned values select a target but never grant authority, ordinary website child frames and private-profile pages cannot use the website bridge; a direct HTTPS child of its live, visible owning extension panel may message that extension without a sender tab, and no page-owned transport carries browser API authority. | Retain browser-owned sender authentication, bounded replies and worker wake-up while expanding external message surfaces only when their manifest declaration and profile boundary can be enforced exactly. | `electron/preload/externalExtensionMessaging.ts`, `electron/preload/extensionApiShim.ts`, `electron/main/extensions/extensionChromeApis.ts` |
 | Optional permissions | Required permissions and hosts are active immediately; `optional_permissions` and `optional_host_permissions` remain inactive until `permissions.request()` receives explicit native user consent. Exact and wildcard-covered narrower host grants persist per extension, affect browser-process API and host authorization, can be revoked through `permissions.remove()`, emit wakeable `onAdded` / `onRemoved` events, and are erased when the extension is removed. | First-class browser-owned consent boundary; undeclared requests, required-permission removal, malformed input, and denied prompts fail without changing grants. | Keep grants constrained to the currently declared optional set, serialize concurrent mutations, and require browser-owned consent before widening extension authority. | `electron/main/extensions/extensionChromeApis.ts`, `electron/preload/extensionApiShim.ts` |
-| Alarms | Bounded alarms persist in browser-owned storage, are restored only for active managed extensions that retain the effective permission, fire overdue one-shots after restart, and advance repeating schedules before dispatch. | First-class persistent scheduler with per-extension quotas and lifecycle reconciliation. | Retain durable mutation-before-event ordering, worker wake-up, and shutdown-safe timer cleanup. | `electron/main/extensions/extensionAlarms.ts` |
+| Alarms | Alarms persist in browser-owned per-extension checkpoints. Restore only active managed extensions that retain the effective permission. Remove overdue one-shots and advance repeating schedules before dispatch. | First-class persistent scheduler with per-extension quotas and lifecycle reconciliation. | Retain durable mutation-before-event ordering, worker wake-up, and shutdown-safe timer cleanup. | `electron/main/extensions/extensionAlarms.ts` |
 | Tabs, frame navigation, and general read-only services | `tabs.move` transfers individual tabs within or between regular Summer windows of the same privacy class, emits `onDetached` / `onAttached`, and reconciles both tab strips; per-origin zoom methods/events, OOPIF-safe frame-tree webNavigation, MHTML page capture, non-private recently closed tabs, top sites, and bounded CPU/memory/storage information use browser-owned state. | First-class where Summer owns an exact source; unsupported navigation target events remain explicit gaps. | Add a surface only when its identity, ownership, and lifecycle can be represented without inventing Chrome state. | `electron/main/front/tabs.ts`, `electron/main/extensions/extensionBrowserHost.ts`, `electron/main/extensions/extensionWebNavigation.ts`, `electron/main/extensions/extensionPageCapture.ts`, `electron/main/extensions/extensionSessions.ts`, `electron/main/extensions/extensionSystemInformation.ts` |
 | Capture, tab groups, and TTS | Desktop/tab capture uses a browser-owned bounded picker and Electron media IDs; pending/active/stopped/error tab-capture state is authenticated and observable through `getCapturedTabs()` and `onStatusChanged`; tab groups own metadata, membership and atomic transfers between same-session normal windows; extension-page TTS uses Web Speech. | Bounded compatibility surfaces; captured-tab `fullscreen` remains false and worker TTS has no speech engine. | Add only state Summer can observe exactly, and keep raw Electron capture authority out of extension contexts. | `electron/main/extensions/extensionCapture.ts`, `electron/main/extensions/extensionTabGroups.ts`, `electron/preload/extensionApiShim.ts`, `electron/preload/extensionTts.ts` |
 | Native messaging | Chrome, Chromium, Edge, and Brave native-host manifests and allowlists are validated before one-shot or persistent framed processes start; ownership, process count, writes, replies, and teardown are bounded. | First-class broker for platform-installed compatible hosts; host installation/discovery UI is outside Summer. | Retain exact executable and origin validation and never expose child processes or filesystem paths to extensions. | `electron/main/extensions/extensionNativeMessaging.ts` |
@@ -2209,6 +2495,28 @@ is not the target where it would weaken Summer's permission or isolation model.
 | File-scheme access | Disabled by default. For an extension whose reviewed host declarations include file URLs, the manager can grant or revoke access; Summer reloads the extension with the matching Electron `allowFileAccess` setting and the authenticated status method reports the active grant. | Explicit browser-owned per-extension grant tied to reviewed manifest access. | Keep file access disabled by default, require an explicit user decision, revoke stale grants when reviewed file-host access disappears, and never infer the grant from a host declaration alone. | `electron/main/extensions/extensionManager.ts`, `electron/main/extensions/extensionChromeApis.ts`, `electron/preload/extensionApiShim.ts` |
 | Incognito access | Disabled per extension by default. Extensions Manager can explicitly allow or revoke access; `isAllowedIncognitoAccess()` reports that browser-owned grant. Allowed extensions are loaded separately into the disposable private session while at least one private window exists. Granting access refreshes only matching private tabs, and private toolbar actions and popups stay in that isolated session. | Bounded split runtime. Electron requires a path-backed persistent session to load an extension, so Summer uses a random temporary directory, unloads extensions, clears Chromium data, attempts whole-directory deletion after the last private window, and reclaims locked dead-process leftovers at startup. Reuse is blocked only when neither logical clearing nor physical removal succeeds. | Retain explicit per-extension consent and isolated lifecycle cleanup; adopt a true in-memory extension host if Electron provides one. | `electron/main/extensions/extensionManager.ts`, `electron/main/extensions/privateExtensionSession.ts`, `electron/main/front/privateSessionStorage.ts`, `electron/main/front/sessions.ts`, `electron/main/extensions/extensionActions.ts` |
 | IDs without `crypto.randomUUID` | Browser or Node UUIDs are preferred; supported older contexts use `crypto.getRandomValues`, and identifier generation rejects when secure randomness is unavailable. | Cryptographically random but still non-authoritative identifiers. | Use browser-provided UUIDs in every supported context, or a cryptographically random browser-owned fallback; identifiers remain non-authoritative. | `electron/preload/extensionApiShim.ts` |
+
+New and recreated private-session directories enter the shared cleanup namespace
+only after their owner record is complete. Cleanup retires the directory before
+removing its contents. If Windows blocks retirement, the existing Chromium
+Session path and owner record stay intact. Later removal calls and startup
+sweeps retry any retired directory left by a failed deletion. A startup sweep
+continues checking other directories when one removal remains blocked.
+If a temporary lock leaves a staging directory behind, the next publish attempt
+in the owning process retries cleanup after confirming the directory is the same.
+
+The private extension session waits briefly after cleanup when the browser can
+still open another private window. Committed application quit blocks new private
+windows and releases this wait. It also releases a pending private open or close
+from waiting for shared cookie-policy readiness. Once quit disposes the broker,
+private cleanup continues without issuing a pending native Stop. A native Start
+or Stop already issued still settles before private cleanup runs.
+Committed quit releases private extension startup and Allow in private during
+package or native cache preparation. A load already sent to Chromium keeps its
+readiness and cleanup paths. When a grant starts a private extension, consent is
+saved after startup succeeds.
+If Chromium successfully cleared the data and Windows kept files locked, quit
+can retry removing that session directory without clearing Chromium again.
 
 ## AI extension compatibility verification
 
@@ -2332,8 +2640,10 @@ owned access review before loading the update. A failed download, invalid
 package, incompatible manifest, same-version response, or downgrade leaves the
 installed version unchanged. After a replacement commits and loads, Summer
 removes the superseded browser-owned package; uninstall also removes the current
-and any staged package. Local CRX and unpacked-source updates remain explicit
-user actions.
+and any staged package. Once an update or uninstall has committed, application
+quit can leave obsolete browser-owned package or snapshot files on disk so
+extension shutdown and private-session cleanup can proceed. Local CRX and
+unpacked-source updates remain explicit user actions.
 Summer writes the verified public key into the managed manifest so Electron
 retains the signed Web Store identity, and rejects a package whose existing
 manifest key conflicts with its signature. The same pre-review staging phase
@@ -2432,7 +2742,11 @@ preserving group metadata. Cross-extension popup navigation and arbitrary
 browser-window mutation remain rejected explicitly.
 
 `tabs.sendMessage()` keeps Electron's native delivery for ordinary Summer tabs
-and their content scripts. Tabs returned by browser-owned `windows.create()`
+and their content scripts. Its MV2 compatibility bridge also delivers to
+programmatically injected listeners. The first actual response from either route
+settles the sender. A listener that receives a message silently does not suppress
+another listener's response. Document-targeted messages use native delivery only.
+Tabs returned by browser-owned `windows.create()`
 popups use their actual native `WebContents.id` and an authenticated Summer
 route selected from Main's registered target kind, rather than a numeric range.
 Electron does not register arbitrary extension popup pages in Chromium's tab
@@ -2517,6 +2831,18 @@ extensions into a real browser profile during automated testing:
 ```sh
 electron . --instance-id=extensions-test --instance-data-dir=/absolute/disposable/path
 ```
+
+On Windows, the source-app checks for extension management inventory and user
+script concurrency, uninstall, and world reset can run with hidden windows
+while another session owns the desktop. In PowerShell, run:
+
+```powershell
+npm run test:e2e:run -- --config=playwright.windows-hidden-webextensions.config.mts
+```
+
+The opt-in runs only those four specs with one worker and disposable profiles.
+It uses a separate Windows mutex and credential ledger, and retains the checkout
+lease and available-memory check.
 
 The repository includes a broad local API probe extension at
 `examples/chrome-extension-api-probe/`. Load that folder through the Extensions
@@ -2609,6 +2935,10 @@ the checked-in original HTML runners and vendored test libraries. Both support
 the same pinned QUnit page in an explicitly selected Chrome-for-Testing binary
 without downloading or modifying a browser installation. The binary must expose
 browser-level CDP unpacked-extension installation and retain Manifest V2 support.
+On Windows, the Chrome comparison is skipped through both this command and
+direct Playwright selection with `SUMMER_PRIVACY_BADGER_CHROME_CONTROL`. Use
+`npm run test:e2e:privacy-badger` to run the QUnit suite in Summer on Windows.
+
 Vimium's DOM lane uses upstream Puppeteer's 800 by 600 default viewport, since
 its offscreen-element assertions depend on viewport dimensions.
 
@@ -2633,7 +2963,14 @@ surface is now replaceable like Chrome's, callback calls return `undefined`, and
 the authenticated API broker implements bounded register/list/update/unregister
 for MAIN and ISOLATED JavaScript content scripts. New registrations default to
 ISOLATED; persisted MAIN registrations keep their world, and updates preserve
-the current world unless explicitly changed. ISOLATED execution currently
+the current world unless explicitly changed. Concurrent registration, update,
+and unregister calls are applied in arrival order for each extension. Reads see
+the last committed list, and writes from a retired caller or uninstalled
+extension cannot publish a new list in Summer's registry. Where Chromium
+provides its own complete registry, a browser-managed lock orders its writes
+across extension pages and workers sharing the extension's storage key. This
+preserves native registrations and keeps native script and CSS execution in
+Chromium. ISOLATED execution currently
 requires an active managed MV3 extension with a service worker in the regular
 profile. A bounded browser-to-worker request retains native scripting in the
 extension's actual Chromium world, including its content-script runtime and
@@ -2648,7 +2985,11 @@ MV2 `backgroundPage` WebContents, so Summer now stages the alias and dynamic
 scripting relay before an MV2 extension's own background scripts; API permission
 checks still execute in the main-process broker. Dynamic registration may
 precede a host grant; each injection rechecks the current regular or private
-profile grant, and committed uninstall purges the registration. MV2 rebroadcasts
+profile grant. The fallback registry is tied to the accepted package. An
+accepted replacement starts with empty registrations, and a rejected replacement
+preserves those of the incumbent. Canonicalizing the path to the same verified
+immutable snapshot preserves its registrations. Removing the last installed record for an
+extension clears its registrations before publishing uninstall. MV2 rebroadcasts
 preserve the authenticated content-frame sender after the main-process broker
 resolves its exact registered target with the same native/public tab ID. The other
 Privacy Badger Python/Selenium functional scenarios have not been run.
@@ -2862,9 +3203,13 @@ Docker Desktop must already be running. On first use the wrapper initializes
 both shallow submodules, installs pinned npm dependencies, builds the Chromium
 MV2 extension, binds its verified Chrome Web Store identity, prepares an
 ignored local test account and certificate, and seeds the upstream cipher
-inventory. Every run creates a loopback-only Bitwarden Lite Compose project and
-removes its containers and database volumes in `finally`, including after a
-test failure. Cached dependencies and revision/config/Web-Store-stamped build
+inventory. Each run creates a uniquely named, loopback-only Compose project on a
+local Docker socket. A collision on a configured port fails startup before vault
+seeding. On completion or SIGINT/SIGTERM, the command waits for its active
+child or Compose operation to stop, then removes and checks its own containers,
+networks, and database volumes. An interrupted run exits with failure. If teardown cannot be verified,
+the command fails and reports a temporary directory with the project ID and a
+cleanup manifest containing no vault credentials. Cached dependencies and revision/config/Web-Store-stamped build
 outputs make later runs much faster without reusing an extension built from
 different inputs. Run one adapter with, for example:
 
@@ -3208,7 +3553,11 @@ package. Cancelling one review skips only that extension; an extension already
 managed by Summer remains in its current enabled or disabled state.
 
 Before starting a desktop extension runtime, Summer durably records that exact
-activation as incomplete. After runtime startup and initial content-script
+activation as incomplete. During ordinary startup or Enable, a committed browser
+quit can release the wait for managed-package and broker preparation before
+Chromium receives the extension load. The activation marker is written at
+dispatch, and an in-flight cache purge retains its package reservation until
+that purge finishes. After runtime startup and initial content-script
 synchronization succeed, the desktop host retains that marker for 30 seconds.
 Successful observation, runtime unloading, or a normal browser quit clears it.
 If Summer exits during this period, the next ordinary launch clears the stale

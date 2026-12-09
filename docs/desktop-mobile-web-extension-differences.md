@@ -6,16 +6,17 @@
 > for compatible MV3 background JavaScript, with separately advertised native
 > request-stage DNR, including bounded RE2/J URL-regex matching and verified
 > package-resource substitution for non-document GETs, resource-free
-> declarative-CSS subsets, signed manifest/dynamic isolated content JavaScript,
-> and explicit MV3 MAIN-world immediate scripting in the authenticated current
-> top frame. It does not embed a replacement Chromium, Gecko, or other browser
-> stack. Declarative MAIN-world scripts, exact pre-page-script `document_start`,
-> content APIs beyond runtime/storage, complete CSP isolation, and private execution remain fail-closed;
-> iOS work is paused. The detailed V46–V56 rows below are historical compatibility
+> declarative-CSS subsets, and signed manifest/dynamic isolated content JavaScript.
+> Where authenticated AndroidX page worlds are available, manifest entries and
+> dynamic registrations that explicitly select `MAIN` run verified JavaScript
+> from the signed package in matching top or child website frames without an
+> extension or native API bridge. Explicit MV3 immediate `MAIN` scripting is
+> confined to the authenticated current top frame. Exact pre-page-script
+> `document_start` timing, complete content APIs and CSP isolation, and private
+> execution remain unavailable. iOS work is paused.
+> The detailed V46–V56 rows below are historical compatibility
 > implementation records, not currently enabled execution. See
 > [Android QuickJS extension runtime](android-quickjs-extension-runtime.md).
-
-Status: current Android compatibility Version 89; iOS paused
 
 ## Desktop integration audit (2026-09-05)
 

@@ -363,6 +363,10 @@ keyboard behavior, and empty states without copying provider policy.
 
 ### Bookmarks and settings
 
+On Android, Back dismisses the Library’s Settings section picker and returns
+to the previous Library panel or the Settings page already open. Pressing Back
+again closes the Library.
+
 Define repositories around domain operations, not storage primitives. Prefer
 interfaces such as `listBookmarks`, `upsertBookmark`, and `removeBookmark` over
 exposing generic key-value access.
@@ -373,9 +377,15 @@ Persisting a bounded URL-only trail for an open logical tab's crash/session and
 back/forward restoration is session state, not browsing history; closing that
 tab removes the trail.
 
-The legacy mobile bookmark copy is a migration seed. The shared repository now
-writes and reads back the versioned replacement before removing that legacy
-value, and retains a recoverable failure path.
+The legacy mobile bookmark copy is a migration seed. The shared repository
+removes repeated quickkeys and tags permitted by the older reader. It removes
+the legacy copy only after writing and reading back both versioned copies.
+Unreadable legacy data stays in its original slot for a later migration attempt.
+If profile recovery restores compatible legacy data beside two matching empty
+revision-zero copies written by an older migration, the repository retries the
+promotion. A current collection with edits remains authoritative. Android
+records a digest of the exact legacy source in both verified copies and carries
+the digest forward with later edits, so cold recovery can identify a retired copy.
 
 Desktop keeps its existing bookmark store. Its adapter validates and projects
 only the portable ID, name, HTTP(S) URL, aliases, tags, and managed source.
@@ -400,8 +410,9 @@ token. On process recreation, the native adapter validates every persisted
 candidate, queries only that app-owned job, and resumes bounded progress
 reporting without exposing a destination path.
 
-For iOS, an eligible HTTPS or local-network GET download is transferred from
-`WKDownload` into an app-owned background `URLSession`. The adapter constructs a
+On iOS, an eligible HTTPS or local-network GET download recognized before the
+navigation response can transfer from `WKDownload` to an app-owned background
+`URLSession`. The adapter constructs a
 new bounded request from an allowlist of WebKit request headers and matching
 cookies, disables shared URLSession cookie storage, persists only validated
 metadata, and exposes only an opaque `ios-background:<task id>` recovery token.
@@ -410,10 +421,13 @@ tasks, validates the final response URL, and moves the temporary payload inside
 the download delegate callback. The packaged smoke models process loss with a
 validated app-only `SIGKILL` and proves the same job completes after relaunch.
 
-`WKDownload` remains the deliberate fallback for public cleartext HTTP and
-non-GET requests. Those requests are not silently replayed in a different
-network stack; if the process dies, their unfinished records become explicitly
-`interrupted`. Neither path exposes a destination filesystem path to Vue.
+WebKit continues the original transfer when the response itself triggers the
+download, including one-use attachment links. Public cleartext HTTP and non-GET
+requests also stay with `WKDownload`. If the app process dies, unfinished
+WebKit download records become `interrupted`. Both paths keep the destination
+filesystem path inside the native host. When a filename already exists, iOS
+makes the new name distinct within the download history length limit, trimming
+the base name first to leave room for the extension.
 
 A completed record has one trusted Library action: **Open or share**. TypeScript
 sends only the stable opaque download ID and accepts only `presented` or
@@ -421,8 +435,13 @@ sends only the stable opaque download ID and accepts only `presented` or
 content URI, grants temporary read access only to the system chooser, and never
 returns that URI. iOS revalidates completion, resolves symlinks, requires a
 regular file directly inside the app-owned Downloads directory, and passes only
-that native URL to `UIActivityViewController`. Neither platform returns a path,
-URI, or file handle through Capacitor.
+that native URL to `UIActivityViewController`. Both iOS download paths save the
+file identity before reporting completion so the same opaque ID can present the
+original file after relaunch. If this save fails, Downloads directs the user to
+the Files app and leaves the downloaded file in place. A missing or replaced
+file is unavailable. Older iOS background downloads without a saved file
+identity remain in history. Their files are accessible in the Files app.
+Neither platform returns a path, URI, or file handle through Capacitor.
 
 ### Permissions
 
@@ -816,6 +835,11 @@ repositories into interchange files.
 | Cookies/site data | Shared cookie/cache-only clear request | Electron sessions | Implemented Android `CookieManager`/WebView cache and iOS `WKWebsiteDataStore` adapters | Platform-owned; never copied |
 | Summer App settings | Defaults, overrides, and schema | Existing app settings service | App-owned repository | Local-only |
 
+The mobile Library accepts ASCII (`,`), Arabic (`،`), and fullwidth (`，`) commas
+between bookmark aliases and tags. The editor matches intact saved entries in
+their original order before parsing additions. This keeps an imported tag like
+`a, b` alongside separate `a` and `b` tags during editing.
+
 Every repository should define:
 
 - schema version and runtime validation;
@@ -1129,7 +1153,7 @@ Commands prove different layers. Do not report one as another.
 | Shared Summer App notification packaged smoke | Android: `npm run test:smoke:android -- --flow summer-app-notification-smoke.yaml`; iOS: `npm run test:smoke:ios:remote -- --flow summer-app-notification-smoke.yaml` | Enables the Guide app's browser-owned notification switch, opens the shared TypeScript page through its structured widget, submits the bounded request, receives the native `shown` result, and proves no History surface in both complete simulator suites |
 | Shared website notification packaged smoke | Android: `npm run test:smoke:android -- --flow website-notification-smoke.yaml`; iOS: `npm run test:smoke:ios:remote -- --flow website-notification-smoke.yaml` | The same top-level loopback fixture and Maestro scenario request the browser-owned exact-origin decision, receive Allow, submit a bounded native delivery request, retain the decision across restart, expose notification revocation in Settings, and prove no History. It passes on Android and on the iPhone 17 Pro / iOS 26.5 simulator |
 | Shared protected app-setting smoke | Android: `npm run test:smoke:android -- --flow summer-app-secret-smoke.yaml`; iOS: `npm run test:smoke:ios:remote -- --flow summer-app-secret-smoke.yaml` | Saves a disposable Guide secret, proves sanitized page state, force-stop/relaunch recovery, reset, and no History on both simulator hosts; Android additionally checks device logs for zero literal-secret or Capacitor `methodData` exposure |
-| Android signed install/upgrade rehearsal | `npm run test:release:android:emulator -- --avd <Summer_Release_name> --base-build-number <code>` | Refuses physical/ordinary devices, uses a temporary signer, and proves consecutive signed release APK clean-install plus same-key in-place upgrade and persisted tab/bookmark/app setting on a dedicated AVD; this is not Play evidence |
+| Android signed install/upgrade rehearsal | `npm run test:release:android:emulator -- --avd <Summer_Release_name> --base-build-number <code>` | Verifies the dedicated AVD name and ADB transport before install, uses a temporary signer, and proves consecutive signed release APK clean-install plus same-key in-place upgrade and persisted tab/bookmark/app setting. On Windows, builds share a lease across worktrees. Disposable guests can verify concurrently after capture when [host capacity permits](test-machine-lifecycle.md#android). Each build command has a 20-minute limit and Gradle uses at most two workers. Cleanup stops only process trees launched by the runner. Play delivery requires separate evidence. |
 | Android tablet packaged smoke | `npm run test:smoke:android:tablet` | Selects only an emulator, preserves any existing display override, applies tablet dimensions, runs the shared Library flow, and restores the prior display state |
 | Local iOS packaged smoke | `npm run test:smoke:ios` | Maestro workflow against an available local iOS simulator |
 | Remote iOS packaged smoke | `npm run test:smoke:ios:remote` or append `-- --flow <name.yaml>` for one validated focused flow | Builds web assets, transfers only the committed iOS project, tracked Maestro flows, fixtures, and pinned runner dependencies, runs `xcodebuild`, installs on the configured Mac simulator, and executes the standard plus custom notification, release-upgrade, and process-loss recovery phases |
@@ -1167,6 +1191,15 @@ Track these separately:
 A passed isolated-AVD rehearsal proves local signed clean-install and same-key
 upgrade behavior only. It does not satisfy store validation, upload, review,
 rollout, or published-artifact upgrade evidence.
+
+The clean install requires Package Manager to confirm that no Summer package
+record remains for any user after uninstall. The install forbids replacement.
+
+A package operation without a final Android result retains the AVD lease unless
+the runner confirms its own emulator stopped. For an already running or explicitly
+kept AVD, confirm the package operation has ended before removing the retained
+lease file.
+
 A successful local build or upload is not evidence of production installation.
 
 

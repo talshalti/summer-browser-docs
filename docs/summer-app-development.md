@@ -30,6 +30,10 @@ A Summer App is not a browser-owned `summer://` page. Use
 [`summer-builtin-webpages.md`](summer-builtin-webpages.md) for trusted browser
 UI.
 
+During desktop startup, Summer skips a bundled app whose manifest cannot be
+read or validated and continues enrolling healthy packages. A later launch can
+enroll that app if the manifest has been restored.
+
 Choose the roles the runtime actually needs:
 
 - `SummerApp` for an openable `sap://<id>` page with a `serve(request)` export;
@@ -271,10 +275,10 @@ either mobile build. Add reviewed apps explicitly to
 import and a source-module loader. That registry is the mobile trust allowlist.
 
 Vite follows each registered source import during `npm run build:android` or
-`npm run build:ios` and emits dynamic imports as local `dist/assets/*` chunks.
-`npm run android:sync` copies `dist/` into the Android project before Gradle
-packages the APK; `npm run ios:sync` copies the same output into the Xcode
-project before Xcode packages the app. Installed apps load those chunks locally;
+`npm run build:ios` and emits dynamic imports as local chunks under `dist/assets/`
+for Android and `dist-ios/assets/` for iOS. `npm run android:sync` copies `dist/`
+into the Android project before Gradle packages the APK. `npm run ios:sync`
+copies `dist-ios/` into the Xcode project. Installed apps load those chunks locally;
 they do not contact an app server or download package code.
 
 The shared Vue shell selects the current Capacitor host and activates the

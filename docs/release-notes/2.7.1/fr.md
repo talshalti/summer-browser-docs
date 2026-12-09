@@ -1,0 +1,6 @@
+Nouveautés de Summer 2.7.1
+
+- « Notes » est une nouvelle application Summer privée conçue pour fonctionner en priorité hors connexion. Les documents Markdown portables sont enregistrés dans de simples fichiers texte UTF-8. Elle comprend les modes « Écrire » et « Aperçu », les mises à jour depuis des fichiers externes, la gestion des conflits et une synchronisation expérimentale facultative via Mesh.
+- La recherche dans « Explorateur de fichiers » indexe désormais hors du fil principal du navigateur, applique progressivement de grands lots de modifications en temps réel et conserve les résultats prêts quand la couverture est temporairement incomplète. Les filtres, les actions contextuelles et l’affichage de l’emplacement d’un fichier sont plus clairs.
+- Après un plantage, seuls les onglets actifs qui étaient ouverts récemment sont restaurés. Les anciens instantanés sont ignorés pour empêcher la réapparition d’onglets fermés auparavant.
+- Les applications Summer installées peuvent désormais être proposées en complément d’adresse `sap://`. « My Devices » est plus clair dans les paramètres. CaptainWord ajoute des commandes traduites gérées par le navigateur, avec les restrictions adaptées aux fenêtres privées et une confirmation à la fermeture.

@@ -12,9 +12,26 @@ Starting an unrelated or empty query clears the previous presentation.
 Desktop tag filtering animates only cards intersecting the grid's scroll viewport
 (including partially visible cards). Outgoing cards keep their old coordinates
 while visible replacements enter; offscreen cards update without animation.
-The animation does not depend on the total suggestion count. Geometry is read
-in one batch before layout changes, and movement animations are limited to
-visible retained cards. Reduced-motion settings disable these transitions.
+The Navigator mounts up to 48 result cards per page. The full ranked list is
+available through the page controls or by pressing Up or Down past the edge of
+the current page. Changing the query or selected tags brings the first page
+into view or keeps the focused result in view when it still matches.
+Keyboard focus follows that result if live updates move it to a different page.
+Geometry is read in one batch from the mounted cards before layout changes.
+Movement animations are limited to visible retained cards, and reduced-motion
+settings disable the transitions. Match all tag availability comes from the
+union of tags on matching results, so expanding the candidate set does not
+repeat a scan of the results for each candidate tag.
+
+Navigator's expanded tag selector mounts at most 48 chips at once. Larger
+catalogs provide page controls and a search field that matches substrings of
+displayed tag labels, with locale-aware casing and equivalent Unicode forms.
+Active tags take priority when the selector is collapsed.
+
+On Android, the idle Navigator mounts up to 24 cards per section. Tabs and
+bookmarks page independently and show the full section count. Opening the
+overview shows the active tab's page. Tab selection still works across all
+pages, and typed search and provider requests use the full suggestion index.
 
 The role is descriptive in the current runtime: an app becomes a provider
 only after it is active and Summer discovers its exported `suggest()`
@@ -61,6 +78,12 @@ optional remote lookup. It may start remote work with `abort.signal`, store the
 result in its own bounded cache, and then call `invalidateSuggestions()` once.
 Summer reruns the same request only if it is still current, and the provider
 returns the newly cached data through its normal `suggest()` result.
+
+On desktop, each open Navigator search has its own request lifetime. Closing
+it or switching to Settings cancels that window's work. Changes that leave
+the query, tags, and result counts unchanged do not repeat the provider call.
+When a provider shares a pending lookup across windows, it must keep the
+lookup alive for remaining subscribers and invalidate each of them on completion.
 
 The callback is optional for compatibility with older hosts. It is scoped to
 one request, carries no query or suggestion data, becomes inert after
@@ -134,8 +157,13 @@ one at render time and falls back to `image` when it is absent. Keep each value
 bounded like the base image and avoid embedding sensitive data.
 
 Desktop and mobile run providers independently and in parallel through
-`@summer/app-sdk/suggestions`. Results retain provider activation order, each
-provider is bounded to 2.5 seconds, stale queries abort their provider
+`@summer/app-sdk/suggestions`. Ready cards appear while a provider is still
+running, in activation order among the providers that have returned. The
+desktop also shows local Captain Word commands as soon as they are available.
+Users can select these cards immediately. Desktop automatic activation and
+inline completion for provider cards wait for the final provider order so
+exclusive claims and aliases retain their precedence. Each provider is bounded
+to 2.5 seconds, stale queries abort their provider
 controllers, and malformed output, timeouts, or provider failures do not
 discard healthy providers. Honor the abort signal and return promptly; the
 timeout is a host safety bound, not a budget for routine remote work.
@@ -165,11 +193,15 @@ or fragment remain available even when another suggestion uses the same domain.
 
 ## Inline address completion
 
-Desktop Summer may show a muted inline suffix from the first currently visible
-suggestion that has a prefix-matching browser address. The user accepts that
-suffix with Tab or the forward arrow for the input direction (Right Arrow for
-LTR, Left Arrow for RTL); Enter keeps its existing address, search, alias,
-and exclusive-provider behavior until a completion is accepted.
+Desktop Summer may show a muted inline suffix from the first eligible suggestion
+with a prefix-matching browser address. An app-provided suggestion with
+`active: false` can supply that suffix when no regular eligible suggestion
+matches. This priority applies to the inline suffix. The displayed cards follow
+their existing order.
+
+The user accepts the suffix with Tab or the forward arrow for the input direction
+(Right Arrow for LTR, Left Arrow for RTL). Enter keeps its existing address,
+search, alias, and exclusive-provider behavior until a completion is accepted.
 
 Completion reuses the already ordered local/provider result list and starts no
 additional request. Search phrases, action-only results, widgets, credentialed
@@ -179,6 +211,7 @@ Installed-app cards are searchable by their `sap://` destination, so typing an
 app-address prefix can reveal an on-request card and offer its inline completion.
 Accepting a completion does not send its synthesized destination back to app or
 extension providers; provider queries resume after the input changes again.
+The next inline suffix can appear after the user edits the accepted value.
 When an RTL interface begins receiving LTR text, Summer reserves the measured
 suffix width on the right until input-direction detection finishes switching the
 field to LTR, preventing mixed-direction text overlap during that transition.
@@ -198,10 +231,12 @@ complete arithmetic expressions, such as `2 + 3 * 4` or `(2 + 3) * 4`.
 so another operation can be appended. Enter retains its usual search/navigation
 behavior, and matching shortcuts retain priority.
 
-The reusable `shared/addressCalculator.ts` parser accepts decimal and scientific
-notation, parentheses, unary signs, `+`, `-`, `*`, `/`, right-associative `^`, and
-postfix `%` (division by 100). Thus `200 * 10%` is `20`, while `200 + 10%` is
-`200.1`. The symbols `×`, `÷`, and `−` and a trailing `=` are also accepted.
+The reusable `shared/addressCalculator.ts` parser accepts ungrouped decimal and
+scientific notation using either ASCII or the interface language's digits and
+decimal mark. It also accepts parentheses, unary signs, `+`, `-`, `*`, `/`,
+right-associative `^`, and postfix `%` (division by 100). Thus `200 * 10%` is
+`20`, while `200 + 10%` is `200.1`. The symbols `×`, `÷`, and `−` and a trailing
+`=` are also accepted.
 Powers bind before unary signs: `-2^2` is `-4`. Implicit multiplication and
 functions are unsupported. Single numbers, incomplete/invalid expressions, and
 non-finite results show no calculator row. Evaluation is synchronous and bounded
@@ -227,7 +262,9 @@ span search pages, and the below-grid action adds one nonblank tag to each
 selected bookmark that does not already have it (ignoring case). The existing
 per-bookmark name and tag editor remains below the bulk action. A bookmark's
 context menu still offers removal and address-card visibility, including by
-keyboard; removing a bookmark clears it from the selection.
+keyboard. Tagging or removing a selection commits the catalog as one update
+and refreshes the open browser windows. Visibility changes save one preference
+update for the selection. Removing a bookmark clears it from the selection.
 
 Built-in cards including **Extensions**, **File Explorer**, **Video Player**,
 **CLI**, **Mesh**, and **Office Viewer** default to **Appear by request**.
@@ -242,7 +279,9 @@ an absolute app-author exclusion rather than a user display preference.
 
 If a nonempty address-bar search has no current tab, bookmark, enabled-app,
 widget, or provider results, the navigator may offer matching disabled installed
-apps and uninstalled apps from the bundled registry. The fallback stays mounted
+apps and uninstalled apps from the bundled registry. Verified bundled listings
+use the same localized names and descriptions as the Apps catalog, and their
+original registry text still matches a search. The fallback stays mounted
 while the query changes, but its cards are disabled until current provider
 results settle; any normal suggestion takes priority and hides it. Selecting
 an offered app opens the Apps catalog filtered to that

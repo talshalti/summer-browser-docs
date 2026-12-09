@@ -1,0 +1,7 @@
+Novidades no Summer 2.7.2
+
+- O Summer recolhe agora automaticamente relatórios de falha filtrados para proteger a privacidade e envia-os através de um carregamento em segundo plano que continua após o reinício. Assim, a Hike Tech consegue diagnosticar falhas sem recolher conteúdo de páginas, histórico de navegação, credenciais ou imagens brutas da memória.
+- As falhas no arranque e nas extensões são mais bem isoladas. Uma extensão que se atrasa ou a falha de um processo subordinado têm menor probabilidade de fechar o navegador ou interromper a recuperação.
+- A recuperação após falhas, a atribuição de várias janelas, os separadores com «Manter», a gestão de perfis e a navegação controlada pelo Summer são mais fiáveis após encerramentos inesperados e reinícios.
+- A indexação no «Explorador de ficheiros», as funcionalidades do Mesh, a introdução e os widgets do navegador receberam melhorias de estabilidade e disposição. O «Em reprodução» funciona de forma mais fluida e há melhor suporte para janelas estreitas.
+- Foram adicionados atalhos de teclado configuráveis e comandos com nome na barra de endereço para gerir separadores, marcadores, widgets, aplicações Summer e os painéis esquerdo e direito. Incluem condições, opções de posicionamento e importação e exportação de JSON com validação. As entradas existentes em «Aliases dos favoritos» continuam disponíveis e os mesmos comandos podem ser utilizados em «Ações personalizadas».

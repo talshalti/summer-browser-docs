@@ -1,9 +1,12 @@
 # Summer App submission and review
 
-Summer Apps are public, supported features. They run inside Summer's
-privileged Electron main process, so enabling one grants it the same practical
-access as trusted desktop code. The Summer Developer Team reviews packages
-before listing them in the bundled Store registry.
+Summer Apps are public, supported features. Desktop app backends run in a shared
+Node-enabled Electron utility process, with the current user's operating-system
+privileges. This is not an OS sandbox: approved apps can affect one another and
+access local files. The main process owns native grants and verifies managed
+packages before their entries are imported. See the
+[utility host](summer-app-utility-host.md) for that boundary. The Summer Developer
+Team reviews packages before listing them in the bundled Store registry.
 
 ## Official intake
 
@@ -31,8 +34,82 @@ Use Electron's ASAR tooling to create the package:
 npx @electron/asar pack app-directory app.asar
 ```
 
-Summer does not currently add a signature, artifact hash, or other package
-transformation. The submitted artifact is reviewed and received as-is.
+The submitted ASAR is reviewed and received as-is. A reviewed Store entry pins
+the exact package's SHA-256. The separate signed website flow below signs
+release metadata and retains the original ASAR bytes without repacking them.
+
+### Signed website installation
+
+The desktop browser can install an optional external Summer App from a
+browser-trusted HTTPS publisher. Trust is compiled into
+`shared/trustedSummerAppPublishers.json`: it binds publisher identity, exact
+website origins, allowed app IDs and Ed25519 public keys. Website-supplied keys
+and manifests cannot expand that authority. The initial publisher is Hike Tech
+Ltd, limited to `decentralized-git-host` on `https://summerbrowser.com` and
+`https://www.summerbrowser.com`.
+
+A website provides an absolute manifest URL on its own HTTPS origin through
+the [website API](window-summi-api.md). The browser fetches both metadata and
+package without ambient credentials. Every redirect must remain on that exact
+origin; HTTP, other ports or hosts, URL credentials and fragments are rejected.
+Metadata is capped at 16 KiB and the physical ASAR at 100 MiB. Summer checks the
+publisher signature and validity period, exact package size and SHA-256, packed
+root `sap.json`, packed main entry, full manifest equality and current desktop
+platform before showing native installation confirmation. The verified
+publisher, package identity and declared permissions come from that checked
+metadata. Confirmation installs the app disabled; enabling remains a separate
+browser action.
+
+Release metadata has this envelope:
+
+```json
+{"schemaVersion":1,"keyId":"summer-apps-1","payload":"BASE64URL_JSON","signature":"BASE64URL_ED25519"}
+```
+
+`payload` is the unpadded canonical base64url encoding of exact UTF-8 JSON bytes.
+The Ed25519 signature covers those decoded bytes. The JSON recursively sorts
+object keys, retains array order, has no insignificant whitespace and contains
+exactly `schemaVersion`, `publisherId`, `manifest`, `downloadUrl`, `sha256`,
+`size`, `issuedAt` and `expiresAt`. `manifest` contains the complete `sap.json`;
+`sha256` is lowercase hexadecimal and `size` is the physical archive length in
+bytes. Times are integer Unix seconds. New installations require unexpired
+metadata with at most 30 days between issue and expiry, allowing the issue time
+at most five minutes of clock skew. The manifest must declare explicit platform
+booleans and use a strict SemVer app version.
+
+The browser retains the exact signed payload and signature with installation
+provenance. Main and the utility host recheck current publisher trust, the
+physical ASAR digest and complete manifest before importing an installed app.
+Metadata expiry prevents new installation; it does not disable an already
+installed app while offline. Removing a publisher key or authorization from the
+browser's trust catalog blocks subsequent activation. Signed provenance does
+not grant built-in status or prove that privileged code is safe.
+
+Updates require the same publisher, requesting origin and app identity with a
+higher SemVer precedence. A repeated identical version and digest preserves the
+current installation after retained-byte verification. Downgrades, changed bytes
+at the same version and changes from local, GitHub or Store installation sources
+are rejected. There is no automatic app update service.
+The previous signed provenance is reverified before comparing versions, so
+tampered metadata cannot lower the installed version. A revoked prior signing
+key also blocks website upgrades; recovery needs an explicit migration rather
+than silently replacing or removing the existing installation.
+
+Publisher signing uses a dedicated Ed25519 key in the current user's OS
+credential vault. Provision or inspect only its public identity with
+`node scripts/summer-app-signing-key.mjs init` or `public`; never copy private
+key material into source, manifests or logs. Build the optional app and prepare
+its metadata with:
+
+```powershell
+npm --prefix packages/decentralized-git-host run package
+node scripts/sign-summer-app-release.mjs --asar packages/decentralized-git-host/artifacts/decentralized-git-host.asar --output .tmp/git-host-publication --origin https://summerbrowser.com --days 7
+```
+
+The signer checks its OS key against the browser-owned public pin and writes
+`latest.manifest.json` beside the exact hash-named `.asar`. Preparation does not
+publish a website, upload files or release a new browser. Keep publication and
+live installation verification as explicit subsequent delivery steps.
 
 ### Developer-only GitHub installation
 
@@ -188,6 +265,10 @@ the reviewed artifact, not from a new download at installation time. An entry
 without a reviewed digest remains discoverable but cannot be installed; the
 native error dialog explains that the reviewed package is unavailable. The
 current remote listings remain unpinned pending that review evidence.
+
+Use `games` or `utilities` as the registry `category` for those listings. The
+Apps Store displays their translated labels in app details and presents other
+category values as supplied.
 
 The browser accepts only an app ID from Store UI, resolves its URL, version and
 digest from the bundled registry, and asks for native confirmation before a

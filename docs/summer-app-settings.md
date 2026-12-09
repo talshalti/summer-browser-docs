@@ -157,6 +157,9 @@ and `visibleWhen`. Type-specific validation includes string lengths/patterns,
 number ranges/steps, and fixed select options.
 String fields may set `multiline: true` for lists, templates, or other longer
 configuration values.
+On Android, the first strong character sets the writing direction for both
+single-line and multiline strings. Empty and directionally neutral strings use
+the interface direction.
 
 Layout is constrained so forms remain responsive and accessible:
 
@@ -178,23 +181,29 @@ Declarative definitions are static. `visibleWhen` supports simple dynamic
 visibility based on other settings, and values update live. Runtime-generated
 fields and options are not supported by the current native form.
 Numeric drafts save on blur or Enter, including decimal values. Invalid values
-show validation errors without replacing the saved setting; clearing an
-optional number restores its default in both the field and storage.
+show browser validation messages in Summer's interface language without
+replacing the saved setting. Clearing an optional number restores its default
+in both the field and storage.
+Android accepts digits, decimal marks, and grouping from the interface language.
+An ungrouped ASCII decimal keeps its usual meaning when its dot could also be a
+grouping mark.
 
-The trusted desktop AI Services form adds a browser-owned model picker to its
-existing remote model string fields. It discovers choices through a bounded,
-read-only backend catalog action and saves the selected ID through the ordinary
-settings service. Custom IDs remain supported when a provider has no catalog.
-This is an enhancement for the reviewed built-in app, not a new manifest field
-type or a general privilege for installed apps. See [AI Services](ai-services.md)
-for the discovery boundary and limits. `AiModelPicker.vue` is the reusable renderer
-control; its request/cancellation callbacks do not receive credentials.
-While a model setting saves, the picker temporarily disables its controls. If a
-select or custom input owned keyboard focus before saving, it returns focus once
-the same control is enabled again, without scrolling. Tab, pointer interaction,
-focus moving elsewhere, navigation, a connection change, or removal of the picker
-cancels that return. Deliberately leaving custom entry with Enter or blur does not
-move focus back into it. Loading and unavailable catalogs remain disabled.
+
+## Captain Word site search
+
+Captain Word exposes **Site search shortcuts** in its native settings on desktop
+and Android. To add a shortcut, give it a site name, the words to type before a
+query, and an HTTP(S) results URL with `%s` or `{query}` where the search text
+belongs. Summer displays an example URL locally. The example URL must be 4,096
+characters or fewer. Adding a shortcut appends to
+the current **Custom query rules** text without rewriting existing rules,
+including comments. Before using the form, save changes in the raw rule editor
+or reload the saved rules. A save based on outdated rules asks the user to review
+the newer value before saving.
+
+Choose **Browse site shortcuts** in Captain Word settings to filter built-in
+shortcuts and see examples such as `amazon water bottle`, `ebay headphones`,
+`tiktok sourdough`, `arxiv graph theory`, and `linkedin jobs data scientist`.
 
 ## Custom desktop view
 
@@ -228,8 +237,8 @@ chrome accepts reports only from the exact current frame, ignores non-finite
 values, and clamps the resulting height to 270–1,600 CSS pixels. Larger pages
 remain scrollable inside that bounded frame.
 
-Tabbed hosts such as Settings → Link can instead fit a declared page to the
-available panel height. In that presentation the heading and tabs stay fixed,
+Tabbed hosts such as Settings → Devices & Sync can instead fit a declared page
+to the available panel height. In that presentation the heading and tabs stay fixed,
 and the opaque frame owns scrolling without a second host scrollbar. Native
 forms continue to scroll in the host panel.
 
@@ -303,7 +312,7 @@ An app may declare up to four `settings.pages`, independently of its existing
 native form, `customView`, and `sidebar`. Each page normally creates an entry
 within the same eight-entry global sidebar bound. Mesh is the browser-owned
 exception: its **Mesh network** and **My Devices** surfaces appear as tabs in
-one **Link** Settings entry:
+one **Devices & Sync** Settings entry:
 
 ```json
 "pages": [{
@@ -326,7 +335,7 @@ App requests from this bridge include `x-summer-settings-view: 1`, allowing an
 app to render a bridge adapter instead of its normal standalone page.
 Mesh uses this marker to omit the standalone My Devices link from its Identity
 view, because iframe navigation to `sap:` is blocked. Use the browser-owned
-**Link → My Devices** tab instead.
+**Devices & Sync → My Devices** tab instead.
 The host also supplies `accept-language` from its selected interface locale on
 initial GET, POST, reload, and same-page redirect requests. It does not forward
 an app-supplied language header. A language change recreates the frame, and
@@ -358,7 +367,7 @@ back to the exact declared page; all other redirects are rejected. The main
 process independently validates declarations, enabled state, input sizes, and
 a maximum of four concurrent requests per chrome window. Private windows cannot
 invoke this bridge, so additional app pages are omitted from their sidebar.
-For Mesh, **Link** therefore retains only the **Mesh network** tab in a private
+For Mesh, **Devices & Sync** retains only the **Mesh network** tab in a private
 window. Existing native app settings entries remain available. A directly
 selected additional page shows the existing private-window restriction message
 instead of creating an iframe, and any stale frame request receives an immediate error.
@@ -466,7 +475,11 @@ Captain Word integration, and page-translation behavior are documented in
   app installation and app ID; downloaded app installation/uninstall remains
   outside the current mobile allowlist.
 - Updates and package replacements preserve settings. Desktop uninstall removes
-  them.
+  them. On Windows, an uninstall that has started deleting app data stays
+  disabled until cleanup completes. Summer retries unfinished removal on the
+  next normal startup, and the user can retry from Apps before reinstalling.
+  Cleanup and package replacement keep managed archives still referenced by
+  any installed app.
 - Defaults are read from the current manifest and are not stored as overrides.
 - Ordinary desktop overrides use the existing atomic profile store. Ordinary
   mobile overrides use bounded trusted app storage with validated read-back;

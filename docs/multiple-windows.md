@@ -4,7 +4,12 @@ Summer can open multiple regular or private browser windows inside one profile
 process. Regular windows share profile data such as cookies, bookmarks,
 settings, installed Summer Apps, and extensions. Each window owns its own
 browser chrome, active tab, tab strip, overlays, widgets, notifications, and
-native page views.
+native page views. A committed bookmark import refreshes the bookmark catalog
+in all open regular windows.
+
+Browser chrome and enabled permanent Summer Apps initialize independently of
+the first website's navigation. The first page can still be loading when the
+browser's context menu and extension recovery notices become available.
 
 ## Tab layouts
 
@@ -27,10 +32,12 @@ store to private windows. Existing profiles default to the original top layout.
   and opens another incognito window.
 
 Closing one window closes only the tabs and native views owned by that window.
+The main process updates the tab hierarchy and regular tab inventory once for
+the window while retaining individual removal notifications and native cleanup.
 The profile process remains alive while another browser window is open.
 Closing the final tab in a window keeps that window open with a fresh new tab.
-The dedicated external-MCP window is an exception: it closes after its final
-tab, and the connected client can request a new blank window.
+**Close Other Tabs** commits the window's tab-strip update as a batch. Individual
+removal notifications and native view cleanup still run for each closing tab.
 The [Panic button](./panic-browser.md) closes tabs across all windows in the
 current profile and leaves one regular window with configured destinations.
 
@@ -75,6 +82,8 @@ an owner-scoped native recovery dialog for reload or close; a bounded reload
 attempt re-prompts if the controls do not recover.
 Website-owned popup windows also retain native caption controls so untrusted
 web content cannot replace the only close, maximize, or minimize affordances.
+If a website modal loses its renderer unexpectedly, Summer closes that popup
+and releases its modal block on the parent window.
 
 ## Persistence
 
@@ -98,6 +107,18 @@ are broadcast to live regular chrome renderers, while window-local surfaces are
 routed only to their owner.
 
 ## Verification
+
+The Windows dialog test establishes the disposable owner as the actual Win32
+foreground window once, before opening its first alert. Setup may temporarily
+attach input threads, which resets keyboard state.
+Setup may use one caption click if that programmatic foreground request is
+refused: only the exact disposable single-tab owner, freshly computed physical
+coordinates and repeated ownership/hit-test/desktop/input-state guards qualify.
+The physical path also requires the existing visible-window runner consent and
+foreground mode. The original API result and actual click/foreground outcome are
+recorded. Dialog readiness and focus restoration checks remain read-only: no
+activation repairs are permitted after
+the first alert starts, including before the confirm dialog.
 
 Use disposable `--instance-id` and `--instance-data-dir` values. Focused checks:
 

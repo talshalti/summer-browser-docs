@@ -105,7 +105,7 @@ its keyboard focus remains visible until the dialog is resolved.
 
 Floating widgets and widgets being dragged can overlap the website, so Summer keeps browser chrome above the page while they are visible there. Stationary widgets in the left or right dock occupy space beside the page and do not activate that overlay, including when a dock is hidden. While chrome overlays the website, the transparent viewport forwards each mouse gesture as one ordered sequence bound to the tab and input backend that received its press. Summer preserves the page's logical focus for floating widgets while its internal focus-emulation transport is available, so moving native focus to the transparent browser surface does not expose a synthetic blur before the forwarded press. DevTools or an extension debugger can temporarily own that transport; the widget remains usable with normal page-focus semantics during that interval, and preservation resumes after the debugger detaches. Cancellation releases any forwarded buttons, and switching tabs or losing the Chromium debugger cannot redirect the remaining phases into another page. Mouse Back and Forward complete through that bound tab's navigation history; the native Windows/Linux `app-command` route is deduplicated against the viewport route so one physical side-button click moves exactly one history entry.
 
-Settings contains the widget collection inside the **Apps & Widgets** hub. Like Summer's grouped Passwords & Autofill settings, the hub uses separate, keyboard-accessible tabs for the related areas instead of adding another permanent panel. The Widgets tab lists every widget declared by an enabled app and lets the user decide which ones remain open. Floating widgets normally can be resized directly from either bottom corner with a pointer or the arrow keys. A browser-owned widget may suppress freeform handles when its semantic sizes intentionally select different interfaces; Market Prices uses only the preset resize control because small/medium are the auto-height ticker and large is the full dashboard/configuration. Summer persists custom dimensions, the floating position, and optional left/right dock placement; using the preset resize control moves to the next declared `small`, `medium`, or `large` `sizePresets` dimensions when available.
+Settings contains the widget collection inside the **Apps & Widgets** hub. The hub uses keyboard-accessible tabs for the related areas. The Widgets tab lists every widget declared by an enabled app and lets the user decide which ones remain open. Floating widgets normally can be resized directly from either bottom corner with a pointer or the arrow keys. A browser-owned widget may suppress freeform handles when its semantic sizes intentionally select different interfaces; Market Prices uses only the preset resize control because small/medium are the auto-height ticker and large is the full dashboard/configuration. Summer persists custom dimensions, the floating position, and optional left/right dock placement; using the preset resize control moves to the next declared `small`, `medium`, or `large` `sizePresets` dimensions when available.
 
 This separation is intentional:
 
@@ -235,6 +235,10 @@ reuse `renderer`. A mobile renderer may be `native` or `sandboxed`:
   "mobileRenderer": {"type": "sandboxed", "entry": "widgets/player/index.html"}
 }
 ```
+
+Mobile widget renderers and actions receive the resolved Summer interface
+language. With **System** selected, Summer uses the first supported language
+in the device's preference list.
 
 On mobile, `widgets.open("music-player", {mode: "expanded", iconUrl})` may
 request an expanded overlay and provide a validated HTTPS launcher image. A

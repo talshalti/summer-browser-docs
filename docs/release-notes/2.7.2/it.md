@@ -1,0 +1,7 @@
+Novità di Summer 2.7.2
+
+- Summer ora acquisisce automaticamente segnalazioni di arresto anomalo filtrate per tutelare la privacy e le invia con un caricamento in background che continua in sicurezza dopo un riavvio. Hike Tech può così diagnosticare i guasti senza raccogliere contenuti delle pagine, cronologia di navigazione, credenziali o dump grezzi della memoria.
+- Gli errori all’avvio e delle estensioni sono isolati meglio. Un’estensione in ritardo o l’arresto di un processo figlio hanno meno probabilità di bloccare il browser o interrompere il ripristino.
+- Il ripristino dopo un arresto anomalo, l’assegnazione della proprietà di più finestre, le schede con «Mantieni», la gestione dei profili e la navigazione gestita da Summer sono più affidabili dopo una chiusura improvvisa o un riavvio.
+- L’indicizzazione in «Esplora file», le funzioni Mesh, la guida introduttiva e i widget del browser hanno ricevuto miglioramenti alla stabilità e all’impaginazione. «In riproduzione» funziona in modo più fluido, con un supporto migliore per le finestre strette.
+- Sono state aggiunte scorciatoie da tastiera configurabili e comandi con nome nella barra degli indirizzi per gestire schede, segnalibri, widget, app Summer e i pannelli a sinistra e a destra. Supportano condizioni, opzioni di posizionamento e importazione ed esportazione JSON con convalida. Le voci già presenti in «Alias dei preferiti» restano disponibili e gli stessi comandi del browser si possono usare in «Azioni personalizzate».

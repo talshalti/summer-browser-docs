@@ -92,9 +92,12 @@ restores a private URL.
   later private lifetime can start. Windows can retain locks on cleared Chromium
   database sidecars until process exit; those files are retried on later
   lifetimes and startup. The isolated path has an owner marker bound to both the
-  process ID and operating-system process-start identity. Startup removes
-  recognized leftovers whose owner identity is no longer live, while leaving
-  live parallel Summer instances and unknown entries alone.
+  process ID and operating-system process-start identity. After registering
+  browser services, Summer schedules one background sweep for recognized
+  leftovers. Opening a window does not wait for the sweep. It checks Windows
+  owner identities in bounded batches and removes directories serially,
+  preserving the current process directory, live parallel instances, and
+  unknown entries.
 - Built-in `summer-internal`, `summer`, and `sap` protocol handlers and the
   download session listener are registered on the incognito session too, so
   Summer App pages work identically but remain isolated from the regular

@@ -10,6 +10,17 @@
     "platform": {"enum": ["windows", "macos", "android"]},
     "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$"},
     "sourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "androidPackage": {
+      "description": "The verified package identity for new Android APK releases. Older manifests omit this object.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["applicationId", "certificateSha256", "versionCode"],
+      "properties": {
+        "applicationId": {"const": "com.hiketech.summerbrowser"},
+        "certificateSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "versionCode": {"type": "integer", "minimum": 1, "maximum": 2100000000}
+      }
+    },
     "runtimeVerification": {
       "description": "An explicit release-owner waiver for absent Intel runtime evidence, bound to this macOS artifact and source.",
       "type": "object",
@@ -46,6 +57,10 @@
     {
       "if": {"required": ["runtimeVerification"]},
       "then": {"properties": {"platform": {"const": "macos"}}}
+    },
+    {
+      "if": {"required": ["androidPackage"]},
+      "then": {"properties": {"platform": {"const": "android"}}}
     }
   ]
 }

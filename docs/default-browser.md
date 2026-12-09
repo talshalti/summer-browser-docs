@@ -17,6 +17,12 @@ success based on Electron's AppX registration return value. The user confirms
 Summer for HTTP and HTTPS in Windows, returns to Summer, and the live status
 compares the selected handlers' executable paths with the running Summer build.
 
+Once desktop browser chrome owns a tab and startup consent is complete, Summer
+can handle subsequent operating-system URL and file activations while the first
+website is still loading. A cold launch can reuse its blank starter tab.
+The same dispatch behavior applies when an activation creates a new regular
+window while a private window remains open.
+
 An unpackaged development instance deliberately cannot register itself as the
 machine's browser. This prevents local Electron test executables from replacing
 an installed browser.
@@ -50,6 +56,22 @@ permission before the link is handed to the operating system. Summer does not
 register itself as a handler for that scheme, and its mail compose routing is
 limited to `mailto:` links.
 
+Summer recognizes custom application protocols without an app-specific allowlist,
+including `windowsdefender://network/`, `ms-settings:`, `tel:`, and newly installed
+applications' schemes. Every request, including address-bar and browser-owned
+requests, asks the user before launching. The prompt identifies the requesting
+site (or Summer for a browser-owned request) and the destination protocol;
+approval applies to that request only. Full URI payloads are not shown or logged
+because they can contain private data or login tokens. The installed OS handler
+determines what an approved URI does; custom protocols can perform actions as
+well as open pages. No installed handler means the OS handoff may fail.
+
+Browser network, document, script, resource and internal schemes stay inside
+their existing browser routes and are never delegated. This includes Summer's
+own schemes and its reserved `summer-` namespace. Malformed URIs, raw whitespace
+or control characters, Windows paths, and URIs over 64 KiB are rejected by the
+external handoff parser. URI payloads should percent-encode spaces.
+
 The requester is the actual main document, including when that document launches
 an app through a hidden iframe or a popup with no referrer. Child-frame requests
 remain denied. External popups are checked without creating a browser tab or
@@ -80,6 +102,13 @@ activation and the no-relaunch fallback. The Settings card has an Electron
 end-to-end test that replaces only the two default-browser IPC handlers and
 verifies the visible state transition without changing the developer machine's
 real default browser.
+
+Custom-protocol parsing, desktop address input, launch-file precedence and
+transient permission decisions have targeted unit coverage. The disposable
+`playwright/custom-protocol-navigation.spec.ts` fixture intercepts OS dispatch and
+checks page links, redirects, popups, address-bar requests, denial, stale
+approvals and source-tab preservation for hierarchical and opaque app URIs.
+It does not launch the installed external applications.
 
 File association tests compare the installer list with the launch allowlist and
 the built-in App manifests. A Windows package inspection and a real OS

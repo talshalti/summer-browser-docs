@@ -1,0 +1,7 @@
+Nouveautés de Summer 2.7.2
+
+- Summer enregistre désormais automatiquement des rapports de plantage filtrés pour protéger la vie privée. Il les transmet en arrière-plan avec reprise sûre après redémarrage. Hike Tech peut ainsi diagnostiquer les pannes sans recueillir le contenu des pages, l’historique de navigation, les identifiants ni les vidages bruts de la mémoire.
+- Les défaillances au démarrage et dans les extensions sont mieux isolées. Une extension qui tarde ou le plantage d’un processus enfant risquent moins d’arrêter le navigateur ou d’interrompre la restauration.
+- La restauration après un plantage, l’attribution des fenêtres, les onglets associés à « Conserver », la gestion des profils et la navigation contrôlée par Summer sont plus fiables après un arrêt brutal et un redémarrage.
+- L’indexation dans « Explorateur de fichiers », les fonctions Mesh, la prise en main et les widgets du navigateur bénéficient d’améliorations de fiabilité et de mise en page. « Lecture en cours » fonctionne plus en douceur et les fenêtres étroites sont mieux prises en charge.
+- Des raccourcis clavier configurables et des commandes nommées dans la barre d’adresse permettent de gérer les onglets, les favoris, les widgets, les applications Summer et les panneaux de gauche et de droite. Ils prennent en charge les conditions, les options de placement ainsi que l’importation et l’exportation JSON avec validation. Les entrées de « Alias des favoris » existantes restent disponibles, et les mêmes commandes peuvent servir dans « Actions personnalisées ».

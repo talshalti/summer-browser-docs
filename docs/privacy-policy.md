@@ -5,8 +5,8 @@ Founder’s Pass and translation disclosures updated 2026-11-14; Android crash-r
 Summer Browser does not operate advertising services and does not sell or share
 data for advertising. Summer 2.10.0 does not collect product usage events, AI
 request telemetry, AI task descriptions, or AI request text. The new telemetry
-and mandatory agreement remain inactive, including for profiles with saved
-acceptance preferences from development builds.
+remains inactive even on profiles with saved acceptance preferences from
+development builds. The browser agreement is independent of telemetry.
 
 Existing desktop privacy-filtered technical crash reporting remains available under its
 own preference, described below. The private mode control at `summer://telemetry`
@@ -75,8 +75,10 @@ performance events, AI request outcomes, task labels, or request text for this
 telemetry. It does not create a telemetry installation identifier or contact
 `https://telemetry.summerbrowser.com` to upload events or fetch improvements.
 Preferences, environment variables, and browser-page controls cannot enable
-this collection. The browser does not show the proposed mandatory Terms of Use
-agreement during setup or when existing profiles start.
+this collection. Accepting the browser Terms of Use does not enable usage or
+AI telemetry. When desktop Summer asks for agreement, the browser saves the
+accepted version and time in the local browser profile. The receipt stays
+on the device.
 
 AI providers and apps chosen by the user may still process requests to perform
 the requested AI features under their own data-handling policies. Disabling
@@ -129,8 +131,10 @@ Node versions; operating-system family, architecture, and package kind; process
 class, an optional browser-chrome or web-tab role assigned by Summer's main
 process, optional bounded Electron-supplied utility service name, bounded failure
 reason and exit code; for GPU-process loss, a fixed list of broad feature modes
-(enabled, software, disabled, unavailable, or unknown); startup mode; and path-free numeric
-JavaScript frame locations when available. It does not contain URLs, tab titles,
+(enabled, software, disabled, unavailable, or unknown) and an optional flag for
+three Windows GPU context-loss restarts within 60 seconds in one browser run;
+startup mode; and path-free numeric JavaScript frame locations when available.
+It does not contain URLs, tab titles,
 browsing history, page or form contents, cookies, request headers, credentials,
 tokens, clipboard data, prompts, profile identity, private-window state, adapter
 names, vendor/device IDs, or driver versions.
@@ -144,12 +148,14 @@ rate limits.
 
 To notify the operator without flooding the mailbox, the collector groups
 reports by exact build ID, incident kind, process type, optional utility service
-name, reason, exit code, optional fixed-catalog GPU feature modes, and a
+name, reason, exit code, optional fixed-catalog GPU feature modes, the optional
+GPU context-loss restart-loop flag, and a
 server-owned UTC 24-hour bucket. It sends at most
 one email through Resend to a Hike Tech Gmail mailbox for each matching cluster.
 Expected child-process
 `killed` and `memory-eviction` reports remain stored but do not send an email.
-The notification contains those classification fields and the triggering
+The notification contains those classification fields, a GPU context-loss label
+when applicable, and the triggering
 report's incident UUID, which lets the operator find that report without
 exposing the full report in email. Later matching reports do not cause another
 email, so their UUIDs are not included. The notification contains no stack

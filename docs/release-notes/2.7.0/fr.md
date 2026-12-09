@@ -1,0 +1,8 @@
+Nouveautés de Summer 2.7.0
+
+- La compatibilité des extensions Chrome et la couverture des vérifications ont nettement progressé, avec des parcours de test des projets d’origine uBlock Origin Lite, Adblock Plus, Bitwarden, MetaMask, React DevTools, Dark Reader, Privacy Badger, Vimium et Violentmonkey. Les correctifs couvrent DNR, les scripts, les menus contextuels, les autorisations, la navigation et les cycles de vie d’exécution. La compatibilité totale avec Chrome n’est pas revendiquée.
+- Les états des autorisations des sites se rapprochent de ceux de Chrome, notamment pour les autorisations déléguées aux iframes. L’installation d’extensions et l’attribution d’autorisations par le navigateur restent explicites et vérifiables.
+- La recherche dans « Explorateur de fichiers » est plus rapide, configurable et peut reprendre après interruption. L’index s’actualise en direct, des dossiers peuvent être exclus, l’ouverture de fichiers est plus sûre et les commandes de progression et de récupération sont plus claires.
+- Mesh expérimental ajoute les connexions « My Devices » limitées au profil et l’accès aux applications connectées. La gestion des identités, du stockage des identifiants et du cycle de vie est renforcée.
+- Les widgets disposent de plusieurs zones « Le Carver » simultanées, de dossiers réductibles, d’actions contextuelles pour les médias et de meilleures commandes dans « Lecture en cours ». L’isolation des fenêtres privées et le déplacement des images de pages web ont été corrigés.
+- La configuration initiale est plus claire et personnalisable. Le champ d’adresse calcule des expressions, les onglets ont de meilleures commandes de souris et de zoom et la configuration de l’IA prend en charge les agents distants avec une aide plus complète.

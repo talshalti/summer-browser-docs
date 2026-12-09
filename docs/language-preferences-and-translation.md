@@ -90,12 +90,30 @@ batching was measured as slower and corrupted output in this runtime.
 
 Model and tokenizer data downloads from Hugging Face into a cache shared by the
 installation's browser profiles. Later requests using the same model reuse the
-cache. Inference runs in a worker, so page text remains on the device and does
-not block the browser's main event loop. The UI reports model-download and
+cache. The translation worker prepares the cache when a translation is
+requested. If the cache is inaccessible, local translation can be retried
+after access is restored, and browsing remains available. Inference also runs
+in the worker, so page text stays on the device and the main event loop stays
+responsive. The UI reports model-download and
 translation progress. After a short measurement window, it also shows a live
 estimated-time-remaining countdown based on the current phase's observed
 progress rate. Results are restored to their original DOM-node order before
 they are applied.
+
+Summer admits at most eight on-device translation requests at once, including
+the active request. A request can wait up to 15 minutes in the queue. An
+active worker stops after 15 minutes without advancing the model download or
+translation, and its outstanding requests settle so later requests can use a
+fresh worker. An expired queued request leaves the active translation alone.
+Summer allows one replacement while an old worker is still stopping. After
+the retired worker exits, Summer removes its incomplete downloads and keeps
+completed models available for reuse.
+
+Startup scans a bounded part of the shared translation staging directory in the
+background. It reclaims partial downloads whose recorded owner process has
+exited. Downloads belonging to active profiles and completed models stay
+intact. Partial files from older versions have no owner information and remain
+available for separate maintenance.
 
 Latin-script product names, URLs, and identifiers embedded in Russian prose are
 preserved verbatim and the surrounding Cyrillic segments are translated

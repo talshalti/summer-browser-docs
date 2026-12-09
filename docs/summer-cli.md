@@ -54,6 +54,8 @@ simulate host access.
 The app package serves only static HTML, CSS, and JavaScript. It does not own a
 process API and does not expose shell access through the public Summer App API,
 manifest permissions, fetch actions, `window.summi`, or generic IPC.
+Missing document requests receive a script-free 404 page in Summer's interface
+language.
 
 The privileged flow is:
 
@@ -99,9 +101,11 @@ existing directories; otherwise Summer uses the user's home directory.
 Each PTY belongs to the requesting main-frame document and WebContents. The
 service closes it idempotently after an explicit close, PTY exit, main-frame
 navigation or reload, renderer crash, tab/WebContents destruction, app
-deactivation, or browser shutdown. No detached background terminal sessions are
-supported. As with other terminals, a program that deliberately detaches into a
-separate operating-system job may outlive its parent shell.
+deactivation, or browser shutdown. An unexpected failure in a PTY pipe or its
+Windows output worker disconnects the affected terminal session. Other sessions
+and the browser stay available. Detached background terminal sessions are
+unsupported. As with other terminals, a program that deliberately detaches into
+a separate operating-system job may outlive its parent shell.
 
 Terminal input and output are never logged or persisted by Summer. Shells may
 maintain their own ordinary history files according to their native settings.
@@ -161,6 +165,10 @@ Cargo features; local Python modules; and systemd units. For example, `cd ` open
 a bounded folder picker, `npm run ` shows package scripts, and `docker compose up
 ` shows services from the local Compose file.
 
+Summer's autocomplete category labels and built-in command descriptions follow
+the interface language. Command names, paths, package scripts, and descriptions
+supplied by an installed tool retain their original text.
+
 The default discovery mode is local, bounded, and read-only. It parses known
 files and enumerates limited directories; it does not invoke a CLI, evaluate
 project code, contact a network service, return environment-variable values, or
@@ -207,6 +215,10 @@ or run at an empty prompt. Opening the panel, selecting an entry, editing it, or
 reordering it never executes anything; **Run** is the only favorite action that
 adds Enter. Malformed persisted data is ignored, rendered fields use text nodes,
 and commands and names are length-bounded.
+
+In the editor, list, and shortcut bar, favorite names follow the direction of
+their first strong character. Empty or neutral names follow the interface
+direction.
 
 Saved favorites also appear as named buttons in the main CLI shortcut bar. A
 button loads the command without pressing Enter: with no running session it first

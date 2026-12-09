@@ -20,6 +20,10 @@ Summer currently ships these user-facing browser pages:
 | `summer://password/` | Redirect to the Passwords section of the browser-owned Settings panel |
 | `summer://telemetry/` | Privacy controls and the planned usage-data catalog. New usage and AI-request collection is inactive in 2.10.0; the private-mode switch cuts communication with Summer-operated servers. |
 
+The standalone Settings page gives Passwords, Autofill profiles, and Payment
+cards their own shortcuts. Each opens the matching section in its regular
+browser window's Settings panel.
+
 These pages deliberately keep the generic internal bridge disabled. Downloads,
 History, and PDF receive narrowly scoped preload APIs, while Settings only
 requests a validated Settings destination from the owning regular browser window.
@@ -28,13 +32,30 @@ process validates ownership, session, size, and the PDF header before returning
 bytes to the sandboxed renderer. The renderer uses PDF.js's bounded page-view
 buffer plus text and annotation layers, and ships the upstream CMap, standard
 font, ICC, and WASM resources needed for document compatibility.
+Page names use Summer's interface language, and the PDF content retains its
+declared language. The PDF toolbar follows each filename's own reading direction
+and keeps its beginning visible when clipped.
 History recording is off by default and must be enabled by the user on the
-History page. Turning recording off stops future capture without deleting
-existing entries; deletion remains an explicit, separately confirmed action.
+History page. Recording covers top-level page visits, including same-document
+navigation. Turning recording off stops future capture without deleting existing
+entries; deletion remains an explicit, separately confirmed action.
+History renders at most 64 rows per turn so search and row actions remain
+usable while a large result list fills in. Editing the search cancels any
+remaining batches from the previous query. Day and visit-time formatters are
+reused for the current interface locale.
+History titles follow the direction of their text. URLs read left to right and
+keep their beginning visible when clipped in either interface direction.
 The browser-page copy currently has reviewed complete English and Hebrew packs.
 Other interface locales deliberately use Vue-i18n's English fallback for these
 new page keys; the locale validator permits only this declared fallback while
 continuing to require pre-existing Downloads notification translations.
+
+Downloads, History, PDF Viewer, Settings, Telemetry and Welcome apply the
+active interface language and direction in the canonical `summer://` HTML
+response. The response localizes plain text marked with `data-i18n` and existing
+labels marked with `data-i18n-aria-label` or `data-i18n-placeholder` from the same
+catalog as the renderer. The entry modules still own application state and live
+locale changes.
 
 The shared data registry in
 [`shared/summerBuiltinWebpages.json`](../shared/summerBuiltinWebpages.json) is
@@ -217,6 +238,10 @@ An unregistered hostname does not match a built-in page. Its request continues
 through the `summer://` packaged-resource fallback. It receives no generic
 Electron or platform-controller bridge. Loading a packaged file under another
 hostname does not confer browser-chrome IPC authority.
+
+Opening a missing built-in page or an unregistered root as a browser document
+shows a page-unavailable message in the current interface language and reading
+direction. The script-free document carries the original `404` or `403` status.
 
 ## Trust and preload access
 

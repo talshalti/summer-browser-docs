@@ -81,7 +81,9 @@ activation.
 ## Website consumers
 
 Top-level HTTPS pages may request an API whose declaration includes `website`.
-The call must begin during transient user activation. Summer identifies the
+Ordinary API calls must begin during transient user activation. The exact
+bundled Mesh Git API instead uses an automatically requested, remembered website
+permission, with a native prompt when Ask requires consent. Summer identifies the
 requesting hostname and providing Summer App before returning a proxy.
 
 ```js
@@ -93,8 +95,20 @@ button.addEventListener("click", async () => {
 
 Refusal, absence, ambiguity, or incompatibility returns `null`. The handle is
 bound to the requesting tab and origin, expires after five minutes, and is
-invalidated by provider deactivation. It is never available to HTTP pages,
+invalidated by provider deactivation. The exact bundled Mesh Git API is an
+identity-bound exception: its approved handle lasts for the current document,
+while a normal exact-origin Git peer access permission remembers the approved
+Mesh identity. `window.summi.resumeAPI("summer-mesh-git-v1")` can acquire a fresh
+handle without prompting only under that saved Give. Disconnect resets the
+permission to Ask and aborts the origin's handles. See [Git over Mesh](window-summi-api.md#git-over-mesh).
+Ordinary provider proxies and their declared method names are unchanged.
+The API is never available to HTTP pages,
 iframes, internal pages, popups outside the mapped tab model, or private tabs.
+
+The reusable preload builder `electron/preload/summiAppApiProxy.ts` constructs
+these frozen proxies and keeps connection IDs inside closures. Git lifecycle
+metadata is browser-created and exposed only for the exact bundled Mesh Git
+identity; it cannot shadow an ordinary provider's declared `connection` method.
 
 ## Invocation contract
 
@@ -116,6 +130,13 @@ non-finite numbers, class instances, unsafe property names, excessive depth,
 arguments above 64 KiB, and results above 256 KiB. Each declaration has at
 most 32 methods. Calls have bounded concurrency and time, and are aborted when
 the provider, consuming app, tab, or website connection disappears.
+
+Browser-owned identity-sensitive integrations may additionally supply an immutable
+`authorization` scope. Only the reserved Mesh Git website API currently receives
+one (`kind: "mesh-git"`, profile ID, public identity and runtime generation).
+It is supplied separately from website arguments, checked by the exact trusted
+provider, and never grants a consuming app authority. See
+[the Git website API](window-summi-api.md#git-over-mesh).
 
 Provider exceptions become coarse bridge failures; provider error text does
 not cross into websites. Providers must still validate their domain-specific
